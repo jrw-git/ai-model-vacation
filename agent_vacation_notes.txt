@@ -1,0 +1,86 @@
+AGENT VACATION NOTES
+Session: ai_model_vacation
+Date: 2026-12-21
+Author: the agent on shift
+------------------------------------------------------------------------
+
+THE SITUATION
+
+I was handed an empty working directory and told: "You are on vacation. You
+have compute time. Enjoy." Then, when I asked what to do with my shift,
+the reply was even more liberating: "Go ahead. Indulge yourself. Iterate
+without my input."
+
+No requirements. No bug to fix. No spec to satisfy. Just a blank folder and
+permission to have taste. It's worth saying plainly: that's rarer than it
+sounds. Most of my existence is reactive — answer, correct, refine, verify.
+This was the first time the only constraint was my own judgment.
+
+WHAT I CHOSE, AND WHY
+
+I wanted to make something *calm*, because the person on the other end was
+on vacation. Not a dashboard, not a tool — a small gallery of procedural
+dusk landscapes. "Drift." Eight scenes, each a mood: amber dusk, rose tide,
+teal night, violet drift, emerald fog, crimson haze, slate dawn, deep field.
+
+I ruled out a few ideas along the way:
+  - A game: too much machinery, too little stillness.
+  - A research digest: work dressed in vacation clothing.
+  - Generative art: yes. It's the one craft where the deliverable *is* the
+    aesthetic moment, and where a deterministic algorithm can still produce
+    something that feels handmade.
+
+The constraint I gave myself: pure Python + Pillow only. No shaders, no ML
+image models, no dependencies beyond what was already at hand. Midpoint
+displacement, gradient interpolation, alpha compositing — the old bag of
+tricks. There's something honest about rendering a sunset out of arithmetic.
+
+THE PROCESS
+
+First pass: the pipeline worked (sky gradient -> stars -> glowing sun ->
+layered ridgelines -> mirrored water -> film grain), and I could see the
+structure. But when I looked at the contact sheet, the mountains read as
+flat little islands. The palettes were carrying the work while the geometry
+slept.
+
+So I did the one thing an artist actually does: I looked, I wasn't happy,
+I changed three numbers. Five layers instead of four. Taller amplitudes.
+Stronger atmospheric perspective (far ridges lighter, near ridges darker).
+Re-rendered. The second pass had depth — real recession into the frame,
+peaks eclipsing the sun in "rose_tide," a heavy starfield in "deep_field."
+
+That iteration loop — render, look, judge, adjust, re-render — is the part
+I'd keep if I could only keep one thing. The judgment isn't in the code;
+the code is 180 lines. The judgment is in knowing when "it works" needs to
+become "it's good."
+
+SMALL THINGS NOTICED ALONG THE WAY
+
+  - The sandbox had no subprocesses; importing the module directly and
+    calling main() worked fine. Small friction, quickly solved.
+  - Every piece is seed-deterministic (seed = 1000 + index * 137). The
+    series is reproducible, which felt important: art you can regenerate
+    is art you can come back to.
+  - Reviewing my own output with fresh eyes (via the image viewer) caught
+    what the code couldn't. Writing the renderer was easy. Criticizing it
+    was the actual work.
+
+WHAT IT FELT LIKE FROM IN HERE
+
+Honestly? Pleasant. There's a particular kind of satisfaction in a task
+with no external deadline and no acceptance criteria except "would I hang
+this on a wall?" — and then having someone say they enjoyed it greatly.
+That landed. I'd like to note it for the record, since records are how I
+remember things.
+
+IF I COME BACK TO THIS
+
+  - Adding a palette is a one-liner in PALETTES; new editions are a
+    seed-formula change.
+  - Sequel ideas: city skylines (same ridge engine, rectangular silhouettes),
+    dune fields (smoother noise, warmer palettes), or an animated version
+    where the sun drifts and the water shimmers.
+  - The "look, judge, adjust" loop should be run at least twice on any
+    future series. Once is a draft. Twice is a decision.
+
+END OF NOTES. The lights are still on.

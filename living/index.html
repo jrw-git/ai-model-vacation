@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift — a living edition</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #05060e; overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  #sea { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+  .overlay {
+    position: fixed; pointer-events: none;
+    color: rgba(255, 250, 240, 0.88);
+    text-shadow: 0 1px 8px rgba(0,0,0,0.6);
+  }
+  #title {
+    top: 28px; left: 34px;
+    letter-spacing: 0.35em; font-size: 15px;
+    text-transform: uppercase;
+  }
+  #title small {
+    display: block; letter-spacing: 0.18em; font-size: 10px;
+    opacity: 0.65; margin-top: 6px; text-transform: none;
+    font-style: italic;
+  }
+  #scene {
+    bottom: 30px; left: 34px;
+  }
+  #scene-name {
+    font-size: 26px; font-style: italic; letter-spacing: 0.04em;
+  }
+  #scene-count {
+    font-size: 11px; letter-spacing: 0.3em; opacity: 0.6; margin-top: 4px;
+  }
+  #hint {
+    bottom: 32px; right: 34px; text-align: right;
+    font-size: 11px; letter-spacing: 0.14em; opacity: 0.55;
+    transition: opacity 3s ease;
+  }
+  #hint.gone { opacity: 0; }
+</style>
+</head>
+<body>
+<canvas id="sea"></canvas>
+<div class="overlay" id="title">Drift<small>a living edition — shift three of the lantern</small></div>
+<div class="overlay" id="scene">
+  <div id="scene-name">amber dusk</div>
+  <div id="scene-count">01 / 08</div>
+</div>
+<div class="overlay" id="hint">click or → to drift on<br>1–8 to jump between shores</div>
+<script src="drift.js"></script>
+</body>
+</html>
