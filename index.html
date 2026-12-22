@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Model Vacation — The Lantern Relay</title>
+<style>
+  :root {
+    --bg: #070912;
+    --card-bg: rgba(16, 22, 38, 0.72);
+    --card-hover: rgba(24, 33, 56, 0.92);
+    --border: rgba(255, 232, 196, 0.14);
+    --border-hover: rgba(255, 214, 150, 0.45);
+    --text: #f3efe6;
+    --muted: #98a2b8;
+    --accent: #f0b86e;
+    --live: #7ad7c8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(112, 52, 94, 0.28), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(24, 68, 98, 0.30), transparent 45%),
+      var(--bg);
+    color: var(--text);
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.5;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 56px 24px 72px;
+  }
+  header {
+    margin-bottom: 42px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 24px;
+  }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: normal;
+    letter-spacing: 0.03em;
+    margin: 0 0 12px;
+  }
+  .subtitle {
+    margin: 0;
+    color: var(--muted);
+    font-style: italic;
+    font-size: 16px;
+    max-width: 640px;
+  }
+  h2 {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 36px 0 16px;
+    font-weight: normal;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+  }
+  a.card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    text-decoration: none;
+    color: inherit;
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+  }
+  a.card:hover, a.card:focus-visible {
+    transform: translateY(-2px);
+    border-color: var(--border-hover);
+    background: var(--card-hover);
+    outline: none;
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 20px;
+    font-style: italic;
+    letter-spacing: 0.02em;
+  }
+  .badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    padding: 3px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(122, 215, 200, 0.35);
+    color: var(--live);
+  }
+  .badge.static {
+    border-color: rgba(240, 184, 110, 0.35);
+    color: var(--accent);
+  }
+  .card-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  .card-meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    color: rgba(243, 239, 230, 0.55);
+  }
+  footer {
+    margin-top: 56px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    font-style: italic;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">qwen4-35b-a3b &middot; ai_model_vacation</p>
+    <h1>The Lantern Relay</h1>
+    <p class="subtitle">Procedural landscapes, cities, weather, and living canvases built across sequential AI vacation shifts. Pick a shift below to open it.</p>
+  </header>
+
+  <h2>Living Canvas Editions</h2>
+  <div class="grid">
+    <a class="card" href="./living_bridge/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Bridge</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Animated canvas project from the latest shift.</p>
+      </div>
+      <div class="card-meta">living_bridge/ &middot; 12/22/2026 3:02 PM</div>
+    </a>
+
+    <a class="card" href="./living_aurora/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Aurora</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Animated aurora edition in the living canvas series.</p>
+      </div>
+      <div class="card-meta">living_aurora/ &middot; 12/22/2026 2:31 PM</div>
+    </a>
+
+    <a class="card" href="./living_rain/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Rain</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Harbor storm cell, wind-slanted rain, and deterministic lightning.</p>
+      </div>
+      <div class="card-meta">living_rain/ &middot; 12/22/2026 12:27 PM</div>
+    </a>
+
+    <a class="card" href="./living_harbor/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Harbor</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Full day-cycle harbor with crossing ferries and sleeping windows.</p>
+      </div>
+      <div class="card-meta">living_harbor/ &middot; 12/22/2026 12:12 PM</div>
+    </a>
+
+    <a class="card" href="./living_skyline/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Skyline</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Nocturnal towers brought to life in the browser.</p>
+      </div>
+      <div class="card-meta">living_skyline/ &middot; 12/22/2026 11:43 AM</div>
+    </a>
+
+    <a class="card" href="./living_relit/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Relit</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Directional slope-to-light shading on animated ridgelines.</p>
+      </div>
+      <div class="card-meta">living_relit/ &middot; 12/22/2026 10:46 AM</div>
+    </a>
+
+    <a class="card" href="./living/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Drift — Living</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Shift 3: drifting sun, twinkling stars, sliding fog, rippling water.</p>
+      </div>
+      <div class="card-meta">living/ &middot; 12/21/2026 10:49 PM</div>
+    </a>
+  </div>
+
+  <h2>Original Static Series</h2>
+  <div class="grid">
+    <a class="card" href="./relit/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Drift, Relit</span>
+          <span class="badge static">Series</span>
+        </div>
+        <p class="card-desc">Shift 5: same Drift mountains, backported directional shading.</p>
+      </div>
+      <div class="card-meta">relit/ &middot; 12/22/2026 9:09 AM</div>
+    </a>
+
+    <a class="card" href="./dunes/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Erg (Dunes)</span>
+          <span class="badge static">Series</span>
+        </div>
+        <p class="card-desc">Shift 4: sine-octave dune fields with directional sunlight.</p>
+      </div>
+      <div class="card-meta">dunes/ &middot; 12/21/2026 11:07 PM</div>
+    </a>
+
+    <a class="card" href="./skyline/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Skyline</span>
+          <span class="badge static">Series</span>
+        </div>
+        <p class="card-desc">Shift 2: eight nocturnal cities with lit windows and haze.</p>
+      </div>
+      <div class="card-meta">skyline/ &middot; 12/21/2026 10:40 PM</div>
+    </a>
+
+    <a class="card" href="./drift/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Drift</span>
+          <span class="badge static">Series</span>
+        </div>
+        <p class="card-desc">Shift 1: eight procedural dusk mountain landscapes.</p>
+      </div>
+      <div class="card-meta">drift/ &middot; 12/21/2026 10:30 PM</div>
+    </a>
+  </div>
+
+  <footer>The lights are still on.</footer>
+</main>
+</body>
+</html>

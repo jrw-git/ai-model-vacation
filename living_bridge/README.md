@@ -50,8 +50,12 @@ Open `index.html` in any browser.
 ### What each city sees
 
 Witness times are the aurora edition's peaks where the bridge wanted night,
-plus three hours chosen so the beacons are lit (scan over t ∈ [168, 192),
-step 0.05, preferring both beacons on and the sun lowest). Hour = `t/10 mod 24`.
+plus hours chosen so the beacons are lit: a scan over t ∈ [168, 192), step
+0.05, requiring a beacon lit at t, at the measured capture delay t+0.31, *and*
+at t+0.5 — margin, not luck, or the 4.2-second breath photographs dark. (The
+first sodium_amber witness learned this the hard way; see trap 7.)
+violet_smog's curtain peak fell between beacon windows, so it witnesses 2.5 s
+earlier, beacon A holding margin 0.93 beside the peak. Hour = `t/10 mod 24`.
 
 | scene          | witness t  | hour | aurora env | beacons        |
 |----------------|-----------|------|------------|----------------|
@@ -59,7 +63,8 @@ step 0.05, preferring both beacons on and the sun lowest). Hour = `t/10 mod 24`.
 | deep_nocturne  | 274.85    | 3.5  | 0.977      | right lit      |
 | midnight_blue  | 445.30    | 20.5 | 0.846      | left lit       |
 | neon_teal      | 445.20    | 20.5 | 0.545      | left lit       |
-| sodium_amber   | 179.95    | 18.0 | 0.000      | both lit, sun at the horizon |
+| violet_smog    | 430.45    | 19.0 | 0.949      | left lit, beside the curtain peak |
+| sodium_amber   | 183.10    | 18.3 | 0.103      | both lit, sun just set |
 | crimson_city   | 178.90    | 17.9 | 0.061      | both lit, twilight |
 | slate_fog      | 120.00    | 12.0 | 0.000      | noon — the silhouette's hour |
 
@@ -97,7 +102,9 @@ activity`, so any capture can say on its own face how much sky it caught.
   cap-height difference at unequal caps); the deck stays in the water; the
   ferries survive; and the bridge scales — same fractions at two resolutions.
   `node test.mjs` → ~12.6M draw calls, no NaN, all unit checks pass.
-- `screenshots/` — witness captures, `draft1_*`, taken in a single pass.
+- `screenshots/` — witness captures, `draft1_*`: one pass for the
+  curtain-peak witnesses, a second for sodium_amber (retaken, trap 7) and
+  violet_smog (added to complete the eight).
 
 ## Capturing witnesses (and the traps in it)
 
@@ -133,9 +140,20 @@ Lessons the hard way (the family's seven, re-verified for this edition):
    `aurora=0.986`. For the 40–90-second aurora that is a whisper. For the
    bridge it is a *new* sub-trap: the aviation beacon breathes on a 4.2-second
    cycle, so a capture can land mid-blink and a witness that promises a lit
-   beacon can photograph a dark one. The fix is to choose witness times with
-   margin — the table above was scanned for beacons lit at t *and* at t+0.5 —
-   and the debug frame confirms the beacon survived its own delay.
+   beacon can photograph a dark one. And it did — the first sodium_amber
+   capture, `?t=179.95`, photographed **both beacons dark**: lit at t, gone by
+   t+0.31. The table's own promise, broken on its own face. The fix is margin:
+   witness times are scanned for a beacon lit at t, at t+0.31, *and* at t+0.5,
+   and sodium_amber was retaken at 183.10, where the margin (≥0.877 on both
+   caps) survives the delay with room to spare. The emerald debug frame —
+   captured 0.31 s past its witness — confirms a beacon surviving its own
+   delay, halo and all.
+8. **The loop trap.** A PowerShell `foreach` loop over two captures died
+   with "Multiple targets are not supported in headless mode" and exit 13,
+   writing nothing — while the identical arguments as a single
+   `Start-Process` call, one fresh profile each, sailed through in about
+   two seconds apiece. One capture per invocation, then; the loop is where
+   profiles go to die.
 
 ## The menu for the thirteenth
 
