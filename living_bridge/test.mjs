@@ -194,51 +194,32 @@ for (const [t, label] of [[0, "midnight"], [30, "small hours"], [60, "sunrise"],
   assert.ok(frac > 0.05 && frac < 0.35,
     `small hours should leave ~12% of windows lit, got ${(frac * 100).toFixed(1)}%`);
 
-  // the aurora: every scene carries three curtains on its own seed stream,
-  // the envelope is a bounded night phenomenon that actually peaks, and the
-  // curtain geometry stays inside its band at every u and t
+  // the storm: every scene carries rain data, the cell sweeps on its rails,
+  // intensity stays bounded and actually peaks, and lightning is rare but real
   for (let i = 0; i < H.PALETTES.length; i++) {
     const s = H.buildScene(i, 1280, 800);
-    assert.equal(s.curtains.length, 3, `scene ${i}: expected three curtains`);
-    for (const c of s.curtains) {
-      assert.ok(c.top > 0 && c.top + c.len < s.horizon,
-        `scene ${i}: curtain hangs past the horizon`);
-      for (const t of [0, 7.7, 123.456, 99999]) {
-        for (const u of [0, 0.25, 0.5, 0.75, 1]) {
-          const y = H.curtainEdge(c, u, t);
-          assert.ok(y >= c.top + 0.55 * c.len - 1e-6 && y <= c.top + c.len + 1e-6,
-            `scene ${i}: hem escaped its band at u=${u}, t=${t}`);
-        }
-        const act = H.curtainActivity(c, t);
-        assert.ok(act >= 0.35 - 1e-9 && act <= 1 + 1e-9, `scene ${i}: activity out of range`);
-      }
-    }
-    let maxE = 0, nightMax = 0, dayMax = 0;
+    assert.ok(s.drops.length >= 200, `scene ${i}: expected rain drops`);
+    assert.ok(s.rainGlints.length >= 50, `scene ${i}: expected rain glints`);
+    let maxI = 0, strikes = 0;
     for (let t = 0; t < 400; t += 0.25) {
-      const cp = H.cyclePos(s, t);
-      const e = H.auroraEnvelope(t, cp.alt, s.auroraOffset);
-      assert.ok(e >= 0 && e <= 1, `scene ${i}: envelope out of range`);
-      maxE = Math.max(maxE, e);
-      if (cp.alt < -0.3) nightMax = Math.max(nightMax, e);
-      if (cp.alt > 0.3) dayMax = Math.max(dayMax, e);
+      const st = H.stormAt(t, s.stormOffset);
+      assert.ok(st.rainI >= 0 && st.rainI <= 1, `scene ${i}: rainI out of range`);
+      assert.ok(st.cx >= -0.25 && st.cx <= 1.25, `scene ${i}: cell drifted off the rails`);
+      maxI = Math.max(maxI, st.rainI);
+      const fl = H.lightningAt(t, st.rainI, s.stormOffset * 997);
+      assert.ok(fl >= 0 && fl <= 1, `scene ${i}: flash out of range`);
+      if (fl > 0.01) strikes++;
     }
-    assert.ok(maxE > 0.9, `scene ${i}: the aurora never fully arrived`);
-    assert.ok(nightMax > 0.9, `scene ${i}: no strong aurora at night`);
-    assert.equal(dayMax, 0, `scene ${i}: the aurora showed up in daylight`);
+    assert.ok(maxI > 0.95, `scene ${i}: the storm never fully arrived`);
+    assert.ok(strikes > 0, `scene ${i}: no lightning ever struck`);
+    assert.ok(strikes < 100, `scene ${i}: lightning schedule too busy (${strikes} slots)`);
   }
 
-  // the palette weight gates the reading: emerald_night and deep_nocturne
-  // see it fully, sodium_amber barely at all
-  const wOf = (name) => H.PALETTES.find((p) => p.name === name).aurora;
-  assert.ok(wOf("emerald_night") >= 0.99 && wOf("deep_nocturne") >= 0.99);
-  assert.ok(wOf("sodium_amber") <= 0.25);
-
-  // determinism: same t, same sky — twice
+  // determinism: same t, same storm, same strike — twice
   {
-    const a = H.auroraEnvelope(123.456, -0.5, 0.5), b = H.auroraEnvelope(123.456, -0.5, 0.5);
-    assert.equal(a, b);
-    const s = H.buildScene(0, 1280, 800);
-    assert.equal(H.curtainEdge(s.curtains[1], 0.5, 42.0), H.curtainEdge(s.curtains[1], 0.5, 42.0));
+    const a = H.stormAt(123.456, 0.5), b = H.stormAt(123.456, 0.5);
+    assert.equal(a.rainI, b.rainI);
+    assert.equal(H.lightningAt(64.02, 1, 3.7), H.lightningAt(64.02, 1, 3.7));
   }
 
   // the bridge: every scene carries one, built on its own seed stream; the
@@ -286,4 +267,4 @@ for (const [t, label] of [[0, "midnight"], [30, "small hours"], [60, "sunrise"],
   }
 }
 
-console.log(`OK — 5 passes × 600 frames, ${total.toLocaleString()} draw calls, no NaN, handlers survived; small-hours, ferry, aurora, and bridge unit checks passed.`);
+console.log(`OK — 5 passes × 600 frames, ${total.toLocaleString()} draw calls, no NaN, handlers survived; small-hours, ferry, storm, and bridge unit checks passed.`);

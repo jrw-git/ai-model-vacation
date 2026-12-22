@@ -2,10 +2,16 @@
  * HARBOR, LIVING — the bridge edition.
  * Shift twelve of the lantern. Same city as the aurora edition — same eight
  * palettes, same seed lineage, same day cycle, same sleeping people, same
- * crossing ferries, same northern lights — with one new piece of foreground
+ * crossing ferries — with one new piece of foreground
  * architecture: the harbor finally has a way across. A suspension bridge spans
  * the frame, its deck a lit line the ferries pass beneath, its towers wearing
  * aviation beacons, its main cable a catenary the city's skyline reads through.
+ *
+ * THE SWAPPED SKY: the northern lights are gone and the storm is back. The
+ * storm edition's weather — the 160-second cell, the rain, the deterministic
+ * lightning — was borrowed from that shift and now hangs over the bridge
+ * instead. The bridge is drawn after the weather, so the ferries duck under
+ * the girder and the rain falls on the far side of it.
  *
  * THE BRIDGE'S OWN CLOCK: the bridge is built from a seed stream of its own —
  * mulberry32(9200 + index·137) — and every one of its parameters is a pure
@@ -13,33 +19,28 @@
  * time on this edition witnesses the same bridge at 1280×800 and 1600×900.
  * The aurora edition's resolution lesson, applied to architecture.
  *
- * (The aurora edition's header follows, preserved — the sky it describes is
- * still up there.)
+ * (The storm edition's header follows, adapted — the sky it describes is
+ * still up there, curtains be damned.)
  *
- * THE CURTAINS: three bands of light hang in the upper atmosphere over each
- * city. Each has its own slow breath (brightening and fading over ~40-60 s),
- * its own drift, and a lower hem that waves on three incommensurate sines so
- * it ripples irregularly instead of pulsing like a flag. The chemistry is the
- * real chemistry — green at the heart (the 557.7 nm oxygen line every aurora
- * photograph is made of), teal beneath it, a violet-pink crown above — but the
- * motion is this engine's: every wave deterministic in t, so a curtain you can
- * come back to is a curtain you can witness.
+ * THE STORM CELL: a single cell sweeps left-to-right on its own 160-second
+ * clock, independent of the day, so each of the eight cities is rained on at
+ * a different hour of the sweep. While the cell is overhead the sky slate-
+ * darkens, the sun and moon are swallowed, the stars drown, and the windows
+ * kindle EARLY — the city reads the darkening sky before the calendar says it
+ * is night. The harbor pocks and sparkles where the drops land, the facades
+ * gather a wet sheen, and the rain veil hangs over the whole frame.
  *
- * THE NIGHT'S GATE: the aurora is a night phenomenon. It arrives exactly when
- * the stars do and leaves at the same hour; at noon the sky is honestly empty.
- * Each palette carries an aurora weight — the sodium-hazed cities lose their
- * northern lights to their own streetlights, deep nocturne and emerald night
- * burn under them fully.
+ * THE LIGHTNING: a deterministic pseudo-random strike schedule. While the cell
+ * is overhead, each 8-second slot either holds or fires (a hash of the slot),
+ * and a strike is a double flicker — a hard flash, a softer echo — decaying in
+ * well under a second. The bolt is a jagged deterministic polyline from the
+ * cloud deck to the rooftops. Same t, same strike, every time; a storm you can
+ * regenerate is a storm you can come back to.
  *
- * THE HARBOR'S SHARE: the water carries the curtains back as long soft columns
- * of green with wobbling glints riding them, compressed to a fraction of their
- * sky height — the way light actually lies on moving water.
- *
- * THE AURORA'S OWN CLOCK: the curtains and their swell come from a seed stream
- * of their own, not the tail of the geometry RNG (the storm edition's lesson):
- * window size changes how many buildings — and therefore how many rng() calls
- * — come before the sky, and a witness time that only works at one resolution
- * is no witness time at all.
+ * THE STORM'S OWN CLOCK: the cell's offset comes from a seed stream of its
+ * own, not the tail of the geometry RNG: window size changes how many
+ * buildings — and therefore how many rng() calls — come before the sky, and a
+ * witness time that only works at one resolution is no witness time at all.
  *
  * Pure canvas, no dependencies. Same as always.
  */
@@ -58,7 +59,7 @@ const PALETTES = [
     sun: [255, 246, 216], moon: [226, 232, 242],
     towerN: [9, 13, 26], towerL: [92, 106, 130],
     win: [[[255, 214, 140], 5], [[255, 188, 110], 3], [[205, 222, 255], 2]],
-    haze: [255, 186, 110], stars: 220, aurora: 0.85 },
+    haze: [255, 186, 110], stars: 220 },
   { name: "sodium_amber",
     night: [[10, 6, 14], [26, 16, 26], [48, 30, 34]],
     dusk:  [[34, 20, 40], [120, 60, 60], [250, 160, 70]],
@@ -66,7 +67,7 @@ const PALETTES = [
     sun: [255, 224, 150], moon: [235, 228, 210],
     towerN: [14, 10, 14], towerL: [122, 106, 92],
     win: [[[255, 178, 84], 7], [[255, 200, 120], 3], [[255, 150, 70], 2]],
-    haze: [255, 170, 80], stars: 40, aurora: 0.2 },
+    haze: [255, 170, 80], stars: 40 },
   { name: "neon_teal",
     night: [[3, 10, 16], [8, 26, 34], [16, 48, 54]],
     dusk:  [[20, 16, 44], [90, 40, 80], [240, 120, 110]],
@@ -74,7 +75,7 @@ const PALETTES = [
     sun: [255, 240, 205], moon: [215, 235, 235],
     towerN: [8, 14, 18], towerL: [84, 110, 112],
     win: [[[120, 240, 230], 4], [[255, 120, 180], 3], [[220, 240, 250], 2]],
-    haze: [120, 220, 210], stars: 120, aurora: 0.55 },
+    haze: [120, 220, 210], stars: 120 },
   { name: "violet_smog",
     night: [[12, 8, 26], [30, 18, 52], [58, 36, 84]],
     dusk:  [[40, 20, 60], [130, 60, 110], [250, 150, 120]],
@@ -82,7 +83,7 @@ const PALETTES = [
     sun: [255, 230, 180], moon: [228, 222, 240],
     towerN: [13, 10, 22], towerL: [104, 96, 124],
     win: [[[255, 170, 150], 4], [[255, 210, 130], 4], [[210, 170, 255], 2]],
-    haze: [230, 150, 160], stars: 90, aurora: 0.4 },
+    haze: [230, 150, 160], stars: 90 },
   { name: "emerald_night",
     night: [[4, 12, 10], [10, 30, 26], [20, 52, 44]],
     dusk:  [[24, 26, 40], [90, 80, 70], [240, 190, 120]],
@@ -90,7 +91,7 @@ const PALETTES = [
     sun: [250, 246, 210], moon: [222, 238, 228],
     towerN: [8, 16, 14], towerL: [88, 116, 100],
     win: [[[210, 255, 220], 4], [[255, 230, 160], 3], [[160, 220, 200], 2]],
-    haze: [180, 230, 190], stars: 150, aurora: 1.0 },
+    haze: [180, 230, 190], stars: 150 },
   { name: "crimson_city",
     night: [[14, 4, 10], [36, 10, 24], [70, 20, 36]],
     dusk:  [[40, 10, 30], [150, 40, 50], [255, 140, 70]],
@@ -98,7 +99,7 @@ const PALETTES = [
     sun: [255, 214, 140], moon: [240, 220, 214],
     towerN: [16, 8, 12], towerL: [120, 92, 92],
     win: [[[255, 190, 110], 5], [[255, 140, 90], 3], [[255, 220, 170], 2]],
-    haze: [255, 140, 90], stars: 60, aurora: 0.35 },
+    haze: [255, 140, 90], stars: 60 },
   { name: "slate_fog",
     night: [[10, 12, 16], [24, 28, 34], [44, 50, 58]],
     dusk:  [[30, 30, 40], [90, 80, 90], [222, 172, 130]],
@@ -106,7 +107,7 @@ const PALETTES = [
     sun: [250, 240, 215], moon: [225, 228, 232],
     towerN: [12, 14, 18], towerL: [102, 110, 120],
     win: [[[255, 214, 150], 3], [[220, 226, 235], 2]],
-    haze: [200, 205, 210], stars: 30, aurora: 0.25 },
+    haze: [200, 205, 210], stars: 30 },
   { name: "deep_nocturne",
     night: [[2, 4, 12], [6, 12, 30], [14, 24, 52]],
     dusk:  [[20, 14, 40], [70, 40, 80], [200, 110, 90]],
@@ -114,7 +115,7 @@ const PALETTES = [
     sun: [255, 244, 210], moon: [218, 226, 244],
     towerN: [7, 10, 20], towerL: [84, 92, 120],
     win: [[[255, 210, 140], 3], [[190, 210, 255], 3]],
-    haze: [150, 160, 220], stars: 420, aurora: 1.0 },
+    haze: [150, 160, 220], stars: 420 },
 ];
 
 // ---------------------------------------------------------------- helpers
@@ -184,44 +185,45 @@ function skyAt(alt, p) {
   return p.night.map((c, i) => mix(mix(c, p.dusk[i], t1), p.day[i], t2));
 }
 
-// ---------------------------------------------------------------- the aurora
-// The clear-night visitor. Three functions carry the whole phenomenon, and all
-// three are pure in (t, scene data) — the same discipline the storm edition
-// held its lightning to, because a sky effect you cannot regenerate is a sky
-// effect you cannot witness.
+// ---------------------------------------------------------------- the weather
+// A storm cell sweeps left-to-right on its own clock, independent of the day.
+// Each scene carries an offset, so the eight cities are rained on at different
+// hours of the sweep; the geometry never changes, only the sky.
+const STORM_LEN = 160; // seconds per sweep
 
-// The envelope: the aurora is a night phenomenon, arriving exactly when the
-// stars do, multiplied by a slow substorm swell breathing over ~90 seconds.
-// Bounded [0,1]; zero at noon by construction, not by hope.
-function auroraEnvelope(t, alt, seed) {
-  const night = smooth(clamp((0.02 - alt) * 3, 0, 1));
-  const swell = 0.65 + 0.35 * Math.sin(t * 0.07 + seed * 6.28318);
-  return night * swell;
+function stormAt(t, offset) {
+  const ph = ((((t / STORM_LEN) + offset) % 1) + 1) % 1;
+  const d = Math.abs(ph - 0.5);
+  return {
+    ph,
+    cx: -0.2 + 1.4 * ph, // cell centre, in screen fractions
+    rainI: smooth(clamp(1 - d / 0.34, 0, 1)),
+  };
 }
 
-// How brightly one curtain burns right now: a slow breath per curtain, so the
-// three never pulse in unison and the sky always has one curtain resting.
-function curtainActivity(c, t) {
-  return 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * c.breathe + c.breathePhase));
-}
-
-// The curtain's lower hem at path parameter u (0..1 across its width): three
-// sines at incommensurate frequencies, so the hem ripples irregularly. The
-// result stays inside [top + 0.56·len, top + len] — the hem never rises into
-// its own crown nor falls past its band.
-function curtainEdge(c, u, t) {
-  const w =
-    0.55 * Math.sin(u * c.waveK * 6.28318 + t * c.waveSpeed + c.phase) +
-    0.30 * Math.sin(u * c.waveK2 * 6.28318 - t * c.waveSpeed * 0.7 + c.phase * 2.1) +
-    0.15 * Math.sin(u * c.waveK3 * 6.28318 + t * c.waveSpeed * 1.9);
-  return c.top + c.len * (0.78 + 0.22 * w);
+// Lightning: a deterministic pseudo-random strike schedule. While the cell is
+// overhead, each 8-second slot either holds or fires (a hash of the slot), and
+// a strike is a double flicker — a hard flash, a softer echo — decaying in
+// well under a second. Same t, same strike, every time; a storm you can
+// regenerate is a storm you can come back to.
+function lightningAt(t, rainI, seed) {
+  if (rainI < 0.45) return 0;
+  const slot = Math.floor(t / 8);
+  const r = Math.abs(Math.sin(slot * 12.9898 + seed * 0.78233) * 43758.5453) % 1;
+  if (r < 0.5) return 0;
+  const local = t - slot * 8;
+  if (local > 1.1) return 0;
+  const f1 = Math.max(0, 1 - local * 7);                       // the hard flash
+  const f2 = 0.7 * Math.max(0, 1 - Math.abs(local - 0.26) * 9); // the echo
+  const f3 = 0.30 * Math.max(0, 1 - local / 1.1);              // cloud afterglow
+  return Math.min(1, f1 + f2 + f3) * smooth(clamp((rainI - 0.45) / 0.3, 0, 1));
 }
 
 // ---------------------------------------------------------------- the bridge
 // The catenary of the main cable at span parameter u (0 at the left tower,
 // 1 at the right): a parabola through the two tower tops with its lowest
-// point at midspan. Pure in (bridge, u) — the same discipline the aurora's
-// hem and the storm's lightning held to, because a cable you cannot
+// point at midspan. Pure in (bridge, u) — the same discipline the storm's
+// lightning held to, because a cable you cannot
 // regenerate is a cable you cannot witness.
 function bridgeCableY(b, u) {
   const mid = (b.topA + b.topB) / 2;
@@ -294,39 +296,40 @@ function buildScene(index, W, H) {
   const sunR = 22 + rng() * 12;
   const moonR = 18 + rng() * 10;
 
-  // The aurora. Three curtains hang over the northern sky, built from a seed
-  // stream of their own — not the tail of the geometry RNG — so the city's
-  // geometry and the sky's clock never contaminate each other (the storm
-  // edition's resolution lesson, kept). The palette's aurora weight decides
-  // how strongly the city reads them: a sodium-hazed city loses its northern
-  // lights to its own streetlights.
-  const auroraRng = mulberry32(8100 + index * 131);
-  const curtains = [];
-  const nC = 3;
-  for (let i = 0; i < nC; i++) {
-    const top = horizon * (0.03 + auroraRng() * 0.10);
-    curtains.push({
-      cx: 0.14 + 0.72 * ((i + 0.5) / nC) + (auroraRng() - 0.5) * 0.16,
-      halfW: 0.09 + auroraRng() * 0.10,
-      top,
-      len: horizon * (0.42 + auroraRng() * 0.34),
-      breathe: 0.10 + auroraRng() * 0.14,
-      breathePhase: auroraRng() * Math.PI * 2,
-      waveK: 2 + Math.floor(auroraRng() * 3),
-      waveK2: 5 + Math.floor(auroraRng() * 4),
-      waveK3: 11 + Math.floor(auroraRng() * 6),
-      waveSpeed: 0.12 + auroraRng() * 0.22,
-      phase: auroraRng() * Math.PI * 2,
-      drift: 0.010 + auroraRng() * 0.014,
-      driftPhase: auroraRng() * Math.PI * 2,
-      tint: auroraRng(), // 0 pure green .. 1 teal-hearted
+  // The weather. The drops and glints are drawn from the tail of the geometry
+  // RNG, after every piece of the city, so the skyline stays bit-identical to
+  // the harbor edition — only the sky gains a visitor.
+  // The storm's clock, though, keeps a seed stream of its own, not the tail of
+  // the geometry RNG: window size changes how many buildings — and therefore
+  // how many rng() calls — come before the weather, and a witness time that
+  // only works at one resolution is no witness time at all.
+  const stormOffset = mulberry32(7000 + index * 97)();
+  const drops = [];
+  for (let i = 0; i < 420; i++) {
+    const depth = 0.35 + rng() * 0.65; // 0 far, 1 close to the "camera"
+    drops.push({
+      x: rng() * W,
+      y: rng() * H,
+      len: (14 + rng() * 20) * depth,
+      speed: (430 + rng() * 380) * depth,
+      slant: 0.16 + rng() * 0.10, // the wind's lean
+      depth,
     });
   }
-  const auroraOffset = auroraRng();
+  const rainGlints = [];
+  for (let i = 0; i < 130; i++) {
+    rainGlints.push({
+      x: rng() * W,
+      y: horizon + 4 + rng() * (H - horizon - 8),
+      w: 2 + rng() * 5,
+      phase: rng() * Math.PI * 2,
+      speed: 3 + rng() * 5,
+    });
+  }
 
   // The bridge. Foreground architecture: a suspension span crossing the whole
   // frame, deck lights running along the girder, an aviation beacon sweeping
-  // on each tower top. Built from a seed stream of its own (the aurora's
+  // on each tower top. Built from a seed stream of its own (the storm's
   // lesson, applied to architecture) and every parameter a pure fraction of
   // W and H — the same bridge at any resolution, so any witness time is a
   // witness of the same bridge. The deck sits mid-harbor; the ferries cross
@@ -351,7 +354,7 @@ function buildScene(index, W, H) {
 
   return {
     p, horizon, layers, stars, shimmer, fog, ferries, W, H,
-    sunR, moonR, curtains, auroraOffset, auroraWeight: p.aurora, bridge,
+    sunR, moonR, stormOffset, drops, rainGlints, bridge,
   };
 }
 
@@ -536,16 +539,23 @@ function drawScene(ctx, s, t, grainPattern) {
 
   const dayI = clamp(cp.alt * 2.2, 0, 1);            // 0 night → 1 full day
   const warm = clamp(1 - Math.abs(cp.alt) * 3.5, 0, 1); // golden-hour strength
-  // The aurora: a night phenomenon, gated by the sun's altitude and breathing
-  // on its own ~90-second substorm swell. The palette's weight decides how
-  // much of it this city reads through its own air — a sodium-hazed city
-  // loses its northern lights to its own streetlights.
-  const aEnv = auroraEnvelope(t, cp.alt, s.auroraOffset) * s.auroraWeight;
-  const darkness = clamp((0.10 - cp.alt) * 2.8, 0, 1);
+  // The weather: while the cell is overhead the sky slate-darkens, the sun
+  // and moon are swallowed, the stars drown, and the windows kindle EARLY —
+  // the city reads the darkening sky before the calendar says it is night.
+  const storm = stormAt(t, s.stormOffset);
+  const rainI = storm.rainI;
+  const flash = lightningAt(t, rainI, s.stormOffset * 997);
+  const stormCol = mix([12, 15, 24], [96, 104, 118], dayI);
+  if (rainI > 0.01) {
+    top = mix(top, stormCol, 0.55 * rainI);
+    mid = mix(mid, stormCol, 0.50 * rainI);
+    hor = mix(hor, stormCol, 0.45 * rainI);
+  }
+  const darkness = clamp((0.10 - cp.alt) * 2.8 + 0.30 * rainI, 0, 1);
   const sleep = sleepAt(cp.phase);                     // small-hours dimming
-  const starA = clamp((0.02 - cp.alt) * 3, 0, 1);
+  const starA = clamp((0.02 - cp.alt) * 3, 0, 1) * (1 - 0.92 * rainI);
   const sunX = cp.sun.on ? cp.sun.x : W * 0.5;
-  const vis = 1; // clear night: nothing swallows the sun or moon
+  const vis = 1 - 0.85 * rainI; // how much of the sun and moon the clouds allow
 
   // --- sky
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -566,10 +576,6 @@ function drawScene(ctx, s, t, grainPattern) {
       ctx.fillRect(st.x, st.y, st.s, st.s);
     }
   }
-
-  // --- the curtains: the northern lights, hung over the upper atmosphere.
-  // Additive light over the sky, behind the city, in front of the stars.
-  if (aEnv > 0.02) drawAurora(ctx, s, t, aEnv);
 
   // --- twilight glow pooling where the sun lives
   if (cp.alt > -0.30 && cp.alt < 0.35 && cp.sun.on) {
@@ -653,6 +659,16 @@ function drawScene(ctx, s, t, grainPattern) {
     if (i === 1) drawFog(s.fog[1]);
   }
 
+  // --- wet-facade sheen: while it rains the whole city band gathers a low
+  // cool gloss near the water, the way wet stone does
+  if (rainI > 0.02) {
+    const sheen = ctx.createLinearGradient(0, horizon * 0.25, 0, horizon);
+    sheen.addColorStop(0, rgb(stormCol, 0));
+    sheen.addColorStop(1, rgb(mix(stormCol, [205, 220, 240], 0.5), (0.16 * rainI).toFixed(3)));
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, horizon * 0.25, W, horizon * 0.75);
+  }
+
   // --- light pollution pooling at street level, stronger after dark
   const lp = ctx.createLinearGradient(0, horizon - H * 0.16, 0, horizon);
   lp.addColorStop(0, rgb(p.haze, 0));
@@ -733,6 +749,78 @@ function drawScene(ctx, s, t, grainPattern) {
     ctx.fillRect(sh.x + dx, sh.y, sh.len, 1);
   }
 
+  // --- rain glints: the harbor pocks and sparkles where drops land
+  if (rainI > 0.05) {
+    for (const g of s.rainGlints) {
+      const fl = Math.max(0, Math.sin(t * g.speed + g.phase));
+      const a = 0.18 * rainI * fl * fl;
+      if (a < 0.012) continue;
+      const wob = Math.sin(t * 2.2 + g.phase) * 2;
+      ctx.fillStyle = rgb([214, 226, 244], a.toFixed(3));
+      ctx.fillRect(g.x + wob, g.y, g.w, 1);
+    }
+  }
+
+  // --- the rain veil: a thin cool wash over the whole frame, denser toward
+  // the ground — the storm's air, so even a still frame reads as weather
+  if (rainI > 0.02) {
+    const veil = ctx.createLinearGradient(0, 0, 0, H);
+    veil.addColorStop(0, rgb([150, 164, 188], (0.05 * rainI).toFixed(3)));
+    veil.addColorStop(1, rgb([150, 164, 188], (0.10 * rainI).toFixed(3)));
+    ctx.fillStyle = veil;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // --- the rain itself: streaks on the "camera", slanted by the wind,
+  // nearer drops longer, faster, brighter, and thick enough to see
+  if (rainI > 0.02) {
+    for (const d of s.drops) {
+      const y = ((d.y + t * d.speed) % (H + 40)) - 20;
+      const x = ((d.x + t * d.speed * d.slant) % (W + 60)) - 30;
+      const a = (0.13 + 0.32 * d.depth) * rainI;
+      ctx.strokeStyle = `rgba(198,212,234,${a.toFixed(3)})`;
+      ctx.lineWidth = d.depth > 0.72 ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - d.len * d.slant, y - d.len);
+      ctx.stroke();
+    }
+  }
+
+  // --- lightning: a double flicker in the cloud deck when the cell is overhead
+  if (flash > 0.01) {
+    ctx.fillStyle = `rgba(222,230,252,${(0.14 * flash).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, horizon);
+    const lx = storm.cx * W;
+    const lg = ctx.createRadialGradient(lx, horizon * 0.22, 0, lx, horizon * 0.22, W * 0.32);
+    lg.addColorStop(0, `rgba(240,244,255,${(0.32 * flash).toFixed(3)})`);
+    lg.addColorStop(1, "rgba(240,244,255,0)");
+    ctx.fillStyle = lg;
+    ctx.fillRect(lx - W * 0.32, 0, W * 0.64, horizon * 0.55);
+    // The bolt itself: a jagged deterministic polyline from the cloud deck to
+    // the rooftops, drawn while the flash is still hard. Same slot, same bolt —
+    // the strike is a place, not an accident.
+    if (flash > 0.25) {
+      const slot = Math.floor(t / 8);
+      const brng = mulberry32((slot * 2654435761 + Math.floor(s.stormOffset * 997) * 40503) >>> 0);
+      const y0 = horizon * 0.16, y1 = horizon * 0.98;
+      const n = 7;
+      ctx.beginPath();
+      ctx.moveTo(lx + (brng() - 0.5) * W * 0.02, y0);
+      for (let k = 1; k <= n; k++) {
+        const fy = y0 + (y1 - y0) * (k / n);
+        const fx = lx + (brng() - 0.5) * W * 0.05 * (1 - (k / n) * 0.4);
+        ctx.lineTo(fx, fy);
+      }
+      ctx.strokeStyle = `rgba(238,242,255,${(0.6 * flash).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(210,220,250,${(0.2 * flash).toFixed(3)})`; // halo along the same path
+      ctx.lineWidth = 7;
+      ctx.stroke();
+    }
+  }
+
   // --- the bridge: foreground architecture, drawn over everything on the
   // water so the ferries pass beneath it
   drawBridge(ctx, s, t, dayI, hor);
@@ -749,84 +837,6 @@ function drawScene(ctx, s, t, grainPattern) {
   vg.addColorStop(1, "rgba(0,0,0,0.38)");
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, W, H);
-}
-
-// The northern lights. Three curtains, additive over the sky: a violet-pink
-// crown fading in at the top, the green heart of the 557.7 nm oxygen line
-// through the middle, teal gathering at the wavy lower hem — with a bright
-// stroke along the hem itself, because real curtains have a sharp lower
-// border. The harbor gets its share below: long soft columns of green with
-// wobbling glints, compressed to a fraction of their sky height.
-function drawAurora(ctx, s, t, aEnv) {
-  const { W, H, horizon } = s;
-  const GREEN = [96, 255, 150];
-  const TEAL = [70, 225, 205];
-  const VIOLET = [185, 115, 255];
-
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-
-  for (const c of s.curtains) {
-    const a = aEnv * curtainActivity(c, t);
-    if (a <= 0.03) continue;
-    const drift = Math.sin(t * 0.06 + c.driftPhase) * c.drift * W;
-    const cx = c.cx * W + drift;
-    const x0 = cx - c.halfW * W;
-    const x1 = cx + c.halfW * W;
-    const top = c.top;
-    const len = c.len;
-
-    // The body: top edge straight, lower edge the wavy hem, filled with the
-    // chemistry gradient. 'lighter' composite, so overlapping curtains add.
-    const N = 48;
-    ctx.beginPath();
-    ctx.moveTo(x0, top);
-    ctx.lineTo(x1, top);
-    for (let k = N; k >= 0; k--) {
-      const u = k / N;
-      ctx.lineTo(x0 + (x1 - x0) * u, curtainEdge(c, u, t));
-    }
-    ctx.closePath();
-    const g = ctx.createLinearGradient(0, top, 0, top + len);
-    g.addColorStop(0, rgb(VIOLET, (0.03 * a).toFixed(3)));
-    g.addColorStop(0.28, rgb(VIOLET, (0.14 * a).toFixed(3)));
-    g.addColorStop(0.55, rgb(GREEN, (0.24 * a).toFixed(3)));
-    g.addColorStop(0.80, rgb(mix(GREEN, TEAL, 0.35 + 0.4 * c.tint), (0.38 * a).toFixed(3)));
-    g.addColorStop(1, rgb(TEAL, (0.52 * a).toFixed(3)));
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    // The hem: a bright stroke along the wavy lower border — the sharp edge
-    // every aurora photograph has, and the part that ripples most.
-    ctx.beginPath();
-    for (let k = 0; k <= N; k++) {
-      const u = k / N;
-      const x = x0 + (x1 - x0) * u;
-      const y = curtainEdge(c, u, t);
-      if (k === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = rgb(mix(GREEN, TEAL, c.tint), (0.20 * a).toFixed(3));
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // The harbor's share: a compressed column of green under the curtain, so
-    // the water carries the lights back the way it carries the moon.
-    const colW = c.halfW * W * 1.6;
-    const depth = len * 0.22;
-    const yEnd = Math.min(H - 2, horizon + 6 + depth);
-    for (let y = horizon + 4; y < yEnd; y += 5) {
-      const d = (y - horizon) / depth;
-      const flick = 0.5 + 0.5 * Math.sin(t * 1.7 + y * 0.35 + c.phase);
-      const jit = Math.sin(t * 1.2 + y * 0.2 + c.driftPhase) * (3 + d * 8);
-      const al = 0.11 * a * (1 - d * 0.75) * (0.45 + 0.55 * flick);
-      if (al < 0.008) continue;
-      ctx.fillStyle = rgb(mix(GREEN, TEAL, c.tint), al.toFixed(3));
-      ctx.fillRect(cx - colW / 2 + jit, y, colW, 3);
-    }
-  }
-
-  ctx.restore();
 }
 
 // How lit is this window right now? Kindle by darkness, flicker if cursed
@@ -1178,14 +1188,11 @@ function makeGrainTile() {
       drawScene(ctx, scenes[current], t, grainPattern);
     }
     if (DEBUG) {
-      const sc = scenes[current];
-      const cpos = cyclePos(sc, t);
-      const env = auroraEnvelope(t, cpos.alt, sc.auroraOffset) * sc.auroraWeight;
-      let burn = 0;
-      for (const c of sc.curtains) burn = Math.max(burn, curtainActivity(c, t));
+      const st = stormAt(t, scenes[current].stormOffset);
+      const fl = lightningAt(t, st.rainI, scenes[current].stormOffset * 997);
       ctx.fillStyle = "rgba(255,255,255,0.85)";
       ctx.font = "15px monospace";
-      ctx.fillText(`t=${t.toFixed(3)}  aurora=${env.toFixed(3)}  burn=${burn.toFixed(3)}`, 12, 22);
+      ctx.fillText(`t=${t.toFixed(3)}  rainI=${st.rainI.toFixed(3)}  flash=${fl.toFixed(3)}`, 12, 22);
     }
     requestAnimationFrame(frame);
   }
@@ -1201,6 +1208,6 @@ function makeGrainTile() {
 if (typeof globalThis !== "undefined") {
   globalThis.__harbor = {
     PALETTES, cyclePos, sleepAt, skyAt, buildScene, ferryAt, litAmount, DAY_LEN,
-    auroraEnvelope, curtainActivity, curtainEdge, bridgeCableY,
+    stormAt, lightningAt, STORM_LEN, bridgeCableY,
   };
 }
