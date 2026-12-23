@@ -586,6 +586,11 @@ function renderLayer(layer, env) {
 // cleanly even if a palette ever wants a per-layer tint.
 function front0(p) { return p.towerN; }
 
+// The night factor every light on the frame shares: lights run day and night,
+// but the night reads them. One expression, three consumers — the ferries,
+// the bridge, and the train must never disagree about how dark it is.
+function nightFactor(dayI) { return 0.30 + 0.70 * (1 - dayI); }
+
 // ---------------------------------------------------------------- renderer
 function drawScene(ctx, s, t, grainPattern) {
   const { p, horizon, W, H } = s;
@@ -884,8 +889,14 @@ function drawScene(ctx, s, t, grainPattern) {
   drawTrain(ctx, s, t, dayI, tr);
 
   // --- film grain (drifting tile) + vignette
+  // The drift is a pure function of t — the lightning's slot-hash trick, one
+  // more time — so two frames at the same t carry the same grain. The witness
+  // contract extends to the film itself: same t, same frame, every time.
+  const gSlot = Math.floor(t * 60);
+  const gx = Math.abs(Math.sin(gSlot * 12.9898) * 43758.5453) % 1;
+  const gy = Math.abs(Math.sin(gSlot * 78.233) * 43758.5453) % 1;
   ctx.save();
-  ctx.translate(-Math.floor(Math.random() * 160), -Math.floor(Math.random() * 160));
+  ctx.translate(-Math.floor(gx * 160), -Math.floor(gy * 160));
   ctx.fillStyle = grainPattern;
   ctx.fillRect(0, 0, W + 160, H + 160);
   ctx.restore();
@@ -930,7 +941,7 @@ function drawLitWindows(ctx, L, darkness, sleep, t) {
 // wobbling reflection beneath. The wake samples in path-time and skips any
 // point whose lap has wrapped, so no streak ever spans the whole harbor.
 function drawFerries(ctx, s, t, dayI) {
-  const night = 0.30 + 0.70 * (1 - dayI); // they run day and night; the night reads them
+  const night = nightFactor(dayI); // they run day and night; the night reads them
   for (const f of s.ferries) {
     const col = f.green ? [140, 255, 170] : [255, 236, 180];
     const pos = ferryAt(f, t);
@@ -998,7 +1009,7 @@ function warm0(p) { return mix([255, 220, 160], p.haze, 0.25); }
 function drawBridge(ctx, s, t, dayI, hor, trCx) {
   const { W, p } = s;
   const b = s.bridge;
-  const night = 0.30 + 0.70 * (1 - dayI); // lights run day and night; the night reads them
+  const night = nightFactor(dayI); // lights run day and night; the night reads them
 
   // The silhouette tone: near-black at night, a dark warm gray by day, never
   // lighter than the water it stands in.
@@ -1156,7 +1167,7 @@ function drawTrain(ctx, s, t, dayI, tr) {
   if (!tr.active) return;
   const { W, H, p } = s;
   const b = s.bridge;
-  const night = 0.30 + 0.70 * (1 - dayI);
+  const night = nightFactor(dayI);
   const cx = trainCenterFrac(tr, s.train.lenFrac) * W;
   const len = s.train.lenFrac * W;
   const bodyH = s.train.bodyFrac * H;
@@ -1236,8 +1247,10 @@ function makeGrainTile() {
   c.width = 160; c.height = 160;
   const g = c.getContext("2d");
   const img = g.createImageData(160, 160);
+  const rng = mulberry32(9600); // the tile's own seed stream — the grain is
+  // part of the frame now, so even the noise gets a witness
   for (let i = 0; i < img.data.length; i += 4) {
-    const v = Math.random() * 255;
+    const v = rng() * 255;
     img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v;
     img.data[i + 3] = 14;
   }
@@ -1296,7 +1309,10 @@ function makeGrainTile() {
   window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight" || e.key === " ") show(current + 1);
     else if (e.key === "ArrowLeft") show(current - 1);
-    else if (e.key >= "1" && e.key <= "8") show(Number(e.key) - 1);
+    else {
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= PALETTES.length) show(n - 1);
+    }
   });
   canvas.addEventListener("click", () => show(current + 1));
   setTimeout(() => hintEl.classList.add("gone"), 9000);
