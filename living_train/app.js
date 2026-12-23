@@ -212,12 +212,15 @@ const STATS = { resizes: 0, builds: 0 };
       drawScene(ctx, scenes[current], computeEnv(scenes[current], t), grainPattern);
     }
     if (DEBUG) {
-      const st = stormAt(t, scenes[current].stormOffset);
-      const fl = lightningAt(t, st.rainI, stormSeed(scenes[current]));
-      const trDbg = trainAt(t, scenes[current].train.offset);
+      // Step 4d: the HUD consumes the same env drawScene computes instead of
+      // re-deriving storm/lightning/train — computeEnv is pure and zero-op,
+      // so the op stream cannot move; the fillText output is character-
+      // identical (same expressions, same order), proven by the debug-hud
+      // golden hash.
+      const env = computeEnv(scenes[current], t);
       ctx.fillStyle = "rgba(255,255,255,0.85)";
       ctx.font = "15px monospace";
-      ctx.fillText(`t=${t.toFixed(3)}  rainI=${st.rainI.toFixed(3)}  flash=${fl.toFixed(3)}  train=${trDbg.active ? trDbg.p.toFixed(2) : "off"}`, 12, 22);
+      ctx.fillText(`t=${t.toFixed(3)}  rainI=${env.rainI.toFixed(3)}  flash=${env.flash.toFixed(3)}  train=${env.tr.active ? env.tr.p.toFixed(2) : "off"}`, 12, 22);
     }
     requestAnimationFrame(frame);
   }
