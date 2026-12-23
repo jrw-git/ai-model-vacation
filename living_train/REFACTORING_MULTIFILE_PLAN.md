@@ -158,7 +158,7 @@ key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
 | 3b | `render/city.js` + small renderers | ☑ done 2026-12-23 | `c3fec89` | Step 3c — bridge, water, scene, app |
 | 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☑ done 2026-12-23 | `49da21d` + `cf7207c` (split: bridge+water, then scene+app) | Step 4a — computeEnv |
 | 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☑ done 2026-12-23 | `026fbdc` | Step 4b — drawScene consumes env; signatures unified |
-| 4b | `drawScene` consumes env; renderer signatures unified | ☐ | | |
+| 4b | `drawScene` consumes env; renderer signatures unified | ☑ done 2026-12-23 | `abc8deb` | Step 4c — inline-section extraction |
 | 4c | Inline-section extraction (sky / water / weather-fx) | ☐ | | |
 | 4d | HUD dedup | ☐ | | |
 | 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
@@ -178,6 +178,23 @@ Witness: 12 passes, 27,139,490 draw calls, all counts match §11 exactly,
 golden hashes identical (13 passes), snapshot A/B matches, key lock green.
 Note for Step 4b: scene.js's Harbor.time destructure now includes
 `nightFactor`; nothing else in the render path changed.
+
+**Update after Step 4b (2026-12-23):** HEAD `abc8deb` — `drawScene(ctx, s,
+env, grainPattern)`: env computed once at each call site in `app.js` (the fade
+path's two scenes ⇒ two `computeEnv` calls per fading frame) and destructured
+into the old local names inside drawScene, so the body is untouched; the
+inline sections (sky / water / weather-fx) stay inline for Step 4c.
+Renderer signatures unified per §7.4: `drawLitWindows(ctx, L, env)`,
+`drawFerries(ctx, s, env)` (reads env.night — water.js no longer destructures
+`nightFactor`), `drawBridge(ctx, s, env)` (env.hor is the storm-mixed
+horizon), `drawTrain(ctx, s, env)` (reads env.tr and env.trCx — the trCx
+dedup landed; the tr.p = -1 / trCx = null sentinel stays as-is, no hasTrain
+flag), `drawBeacons(ctx, L, env)`; `renderLayer(layer, env)` unchanged and
+now receives `env.layerEnv`. The temporary drawScene-local `env`/`lightKey`
+derivations and the train recompute are gone; the debug HUD still re-derives
+its own three sub-values (Step 4d). Witness: 12 passes, 27,139,490 draw
+calls, all counts match §11 exactly, golden hashes identical (13 passes),
+snapshot A/B matches, key lock green.
 
 ---
 
