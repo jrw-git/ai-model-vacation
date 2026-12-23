@@ -159,7 +159,7 @@ key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
 | 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☑ done 2026-12-23 | `49da21d` + `cf7207c` (split: bridge+water, then scene+app) | Step 4a — computeEnv |
 | 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☑ done 2026-12-23 | `026fbdc` | Step 4b — drawScene consumes env; signatures unified |
 | 4b | `drawScene` consumes env; renderer signatures unified | ☑ done 2026-12-23 | `abc8deb` | Step 4c — inline-section extraction |
-| 4c | Inline-section extraction (sky / water / weather-fx) | ☐ | | |
+| 4c | Inline-section extraction (sky / water / weather-fx) | ☑ done 2026-12-23 | `9332059` | Step 4d — HUD dedup |
 | 4d | HUD dedup | ☐ | | |
 | 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
 
@@ -195,6 +195,24 @@ derivations and the train recompute are gone; the debug HUD still re-derives
 its own three sub-values (Step 4d). Witness: 12 passes, 27,139,490 draw
 calls, all counts match §11 exactly, golden hashes identical (13 passes),
 snapshot A/B matches, key lock green.
+
+**Update after Step 4c (2026-12-23):** HEAD `9332059` — the three inline
+sections of `drawScene` extracted verbatim into env-taking functions:
+`render/sky.js` (Harbor.render.sky: `drawSky` — sky gradient, stars,
+twilight glow, sun, moon), `render/water.js` extended (Harbor.render.water:
+`drawWater` — water, mirror reflections, window glints, the `drawFerries`
+call, the `column` closure which moved with its consumer, shimmer, rain
+glints), and the new `render/weather-fx.js` (Harbor.render.weatherFx:
+`drawWeatherFx` — rain veil, rain buckets — `s.rainBuckets` stays scene
+state mutated by the renderer — lightning flash + bolt). `drawFog` stayed a
+closure inside drawScene with the layer loop (its consumer); scene.js keeps
+the layer loop, sheen, light pollution, bridge/train calls, grain, vignette.
+Manifest now `["math.js", "style.js", "palettes.js", "time.js", "weather.js",
+"city-build.js", "render/city.js", "render/bridge.js", "render/sky.js",
+"render/water.js", "render/weather-fx.js", "render/scene.js", "app.js"]`.
+Pure motion (single commit, no split): 12 passes, 27,139,490 draw calls, all
+counts match §11 exactly, golden hashes identical (13 passes), snapshot A/B
+matches, key lock green.
 
 ---
 
