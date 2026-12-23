@@ -157,11 +157,27 @@ key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
 | 3a | `city-build.js` | ☑ done 2026-12-23 | `43cb7f0` | Step 3b — render/city.js |
 | 3b | `render/city.js` + small renderers | ☑ done 2026-12-23 | `c3fec89` | Step 3c — bridge, water, scene, app |
 | 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☑ done 2026-12-23 | `49da21d` + `cf7207c` (split: bridge+water, then scene+app) | Step 4a — computeEnv |
-| 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☐ | | |
+| 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☑ done 2026-12-23 | `026fbdc` | Step 4b — drawScene consumes env; signatures unified |
 | 4b | `drawScene` consumes env; renderer signatures unified | ☐ | | |
 | 4c | Inline-section extraction (sky / water / weather-fx) | ☐ | | |
 | 4d | HUD dedup | ☐ | | |
 | 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
+
+**Update after Step 4a (2026-12-23):** HEAD `026fbdc` — `computeEnv(s, t)`
+added to `render/scene.js` per §7.3: the flat ~22-field env (t, cp, alt, top,
+mid, hor post-storm, dayI, warm, night via `nightFactor(dayI)`, storm, rainI,
+flash, stormCol, darkness, sleep, starA, sunX, vis, lightKey with the legacy
+inline expression moved verbatim, tr, trCx null when inactive, layerEnv);
+purity invariant held (reads `s`, never writes — all mutation stays in
+renderers). Exported via `__harbor` and added to the key lock; the three §8.2
+unit tests landed (finitude 8 scenes × 5 t samples incl. each scene's storm
+peak, agreement against the direct clock calls incl. the lightKey formula on
+env's own sunX/alt, purity double-call + scene spot-checks). `drawScene` does
+NOT consume env yet — dead code except for tests, zero-op by construction.
+Witness: 12 passes, 27,139,490 draw calls, all counts match §11 exactly,
+golden hashes identical (13 passes), snapshot A/B matches, key lock green.
+Note for Step 4b: scene.js's Harbor.time destructure now includes
+`nightFactor`; nothing else in the render path changed.
 
 ---
 
