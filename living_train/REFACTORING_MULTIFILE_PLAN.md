@@ -79,11 +79,24 @@ Ordinary runs now assert every pass's op hash against `golden.json` and take
 restored). The contract extension is recorded in PROJECT_NOTES §1. Counts
 unchanged, matching §11 exactly.
 
+**Update after Step 2a (2026-12-23):** HEAD `9855c5a` — `math.js` (Harbor.math:
+mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3; the sole top-level
+statement, the `globalThis.Harbor` bootstrap) and `style.js` (Harbor.style:
+ALPHA_STEPS, colorLUTs, alphaLUT, rgbaQ, WIN_AB, RAIN_AB, drawHalo) extracted;
+city.js 1,492 → 1,421 lines with a temporary destructure header from Harbor.*
+(removed in Step 4b); manifest now `["math.js", "style.js", "city.js"]`.
+Pure motion: 12 passes, 27,139,490 draw calls, all counts match §11 exactly,
+golden hashes identical (13 passes), snapshot A/B matches. Note: §5's line
+ranges predate this step — in the new city.js, blocks shift by +6 (header),
+−52 (palettes end at 134; clocks 136–265), −60 (nightFactor 595; drawScene
+598), −73 (from the old renderer header on); re-verify with grep before
+reading, per §2.
+
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
 | 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
 | 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☑ done 2026-12-23 | `04b6de0` | Step 2a — math.js + style.js |
-| 2a | `math.js` + `style.js` | ☐ | | |
+| 2a | `math.js` + `style.js` | ☑ done 2026-12-23 | `9855c5a` | Step 2b — palettes.js + time.js + weather.js |
 | 2b | `palettes.js` + `time.js` + `weather.js` | ☐ | | |
 | 3a | `city-build.js` | ☐ | | |
 | 3b | `render/city.js` + small renderers | ☐ | | |
