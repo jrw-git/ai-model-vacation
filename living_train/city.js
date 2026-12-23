@@ -140,6 +140,10 @@ function mulberry32(seed) {
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const smooth = (u) => u * u * (3 - 2 * u);
+// Fractional part, wrapped into [0,1) for negative inputs too. Every clock
+// in the engine — the day, the storm, the ferries' laps — normalizes with
+// this one expression, so no clock can disagree about where a lap begins.
+const mod1 = (x) => ((x % 1) + 1) % 1;
 const mix = (c1, c2, t) => [
   Math.round(lerp(c1[0], c2[0], t)),
   Math.round(lerp(c1[1], c2[1], t)),
@@ -155,7 +159,7 @@ const rgb = (c, a) =>
 const DAY_LEN = 240;
 
 function cyclePos(s, t) {
-  const phase = (((t / DAY_LEN) % 1) + 1) % 1;
+  const phase = mod1(t / DAY_LEN);
   const alt = -Math.cos(phase * Math.PI * 2);
 
   const fx = (phase - 0.20) / 0.60;
@@ -201,7 +205,7 @@ function skyAt(alt, p) {
 const STORM_LEN = 160; // seconds per sweep
 
 function stormAt(t, offset) {
-  const ph = ((((t / STORM_LEN) + offset) % 1) + 1) % 1;
+  const ph = mod1(t / STORM_LEN + offset);
   const d = Math.abs(ph - 0.5);
   return {
     ph,
@@ -209,6 +213,11 @@ function stormAt(t, offset) {
     rainI: smooth(clamp(1 - d / 0.34, 0, 1)),
   };
 }
+
+// The lightning's salt: the storm's offset stretched by 997, so the strike
+// schedule and the bolt's RNG agree on one number. One expression, three
+// consumers — the flash, the bolt, and the debug HUD.
+function stormSeed(s) { return s.stormOffset * 997; }
 
 // Lightning: a deterministic pseudo-random strike schedule. While the cell is
 // overhead, each 8-second slot either holds or fires (a hash of the slot), and
@@ -413,16 +422,24 @@ function buildScene(index, W, H) {
   };
 }
 
+// The cubic bezier's Bernstein blend at parameter u. One evaluator, two
+// consumers — the ferry's position and its wake must never disagree about
+// the curve they both read.
+const bezier3 = (a, c, d, e, u) => {
+  const mt = 1 - u;
+  return mt * mt * mt * a + 3 * mt * mt * u * c + 3 * mt * u * u * d + u * u * u * e;
+};
+
 // Position of a ferry along its bezier at time t. Returns the point plus the
 // raw path parameter, which the wake uses to detect a lap boundary.
 function ferryAt(f, t) {
   const raw = t / f.period + f.offset;
-  let u = raw % 1;
-  if (u < 0) u += 1;
-  const mt = 1 - u;
-  const b = (a, c, d, e) =>
-    mt * mt * mt * a + 3 * mt * mt * u * c + 3 * mt * u * u * d + u * u * u * e;
-  return { x: b(f.p0.x, f.p1.x, f.p2.x, f.p3.x), y: b(f.p0.y, f.p1.y, f.p2.y, f.p3.y), u, raw };
+  const u = mod1(raw);
+  return {
+    x: bezier3(f.p0.x, f.p1.x, f.p2.x, f.p3.x, u),
+    y: bezier3(f.p0.y, f.p1.y, f.p2.y, f.p3.y, u),
+    u, raw,
+  };
 }
 
 // One depth layer of the city: rectangular towers with setback tiers, side
@@ -591,6 +608,19 @@ function front0(p) { return p.towerN; }
 // the bridge, and the train must never disagree about how dark it is.
 function nightFactor(dayI) { return 0.30 + 0.70 * (1 - dayI); }
 
+// A light is only a light if it has a core and company — the eighth shift's
+// lesson. The halo half of that company: a radial wash from the light's
+// colour down to nothing, laid under the core. Same wash wherever a light
+// bleeds into the air: the twilight pooling at the sun's feet, the ferry's
+// lantern, the beacon's cap, the train's head.
+function drawHalo(ctx, x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgb(col, a.toFixed(3)));
+  g.addColorStop(1, rgb(col, 0));
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
 // ---------------------------------------------------------------- renderer
 function drawScene(ctx, s, t, grainPattern) {
   const { p, horizon, W, H } = s;
@@ -604,7 +634,7 @@ function drawScene(ctx, s, t, grainPattern) {
   // the city reads the darkening sky before the calendar says it is night.
   const storm = stormAt(t, s.stormOffset);
   const rainI = storm.rainI;
-  const flash = lightningAt(t, rainI, s.stormOffset * 997);
+  const flash = lightningAt(t, rainI, stormSeed(s));
   const stormCol = mix([12, 15, 24], [96, 104, 118], dayI);
   if (rainI > 0.01) {
     top = mix(top, stormCol, 0.55 * rainI);
@@ -641,12 +671,7 @@ function drawScene(ctx, s, t, grainPattern) {
   if (cp.alt > -0.30 && cp.alt < 0.35 && cp.sun.on) {
     const gr = W * 0.55;
     const gy = horizon * 0.99;
-    const g = ctx.createRadialGradient(cp.sun.x, gy, 0, cp.sun.x, gy, gr);
-    const ga = 0.30 * vis * (1 - Math.abs(cp.alt) / 0.35);
-    g.addColorStop(0, rgb(p.sun, ga.toFixed(3)));
-    g.addColorStop(1, rgb(p.sun, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(cp.sun.x - gr, gy - gr, gr * 2, gr * 2);
+    drawHalo(ctx, cp.sun.x, gy, gr, p.sun, 0.30 * vis * (1 - Math.abs(cp.alt) / 0.35));
   }
 
   // --- the sun, traveling and breathing
@@ -862,7 +887,7 @@ function drawScene(ctx, s, t, grainPattern) {
     // the strike is a place, not an accident.
     if (flash > 0.25) {
       const slot = Math.floor(t / 8);
-      const brng = mulberry32((slot * 2654435761 + Math.floor(s.stormOffset * 997) * 40503) >>> 0);
+      const brng = mulberry32((slot * 2654435761 + Math.floor(stormSeed(s)) * 40503) >>> 0);
       const y0 = horizon * 0.16, y1 = horizon * 0.98;
       const n = 7;
       ctx.beginPath();
@@ -957,13 +982,10 @@ function drawFerries(ctx, s, t, dayI) {
     // with age so the trail tapers instead of reading as uniform scratches
     for (let k = 1; k <= 14; k++) {
       const raw = pos.raw - k * 0.0035;
-      const u = ((raw % 1) + 1) % 1;
+      const u = mod1(raw);
       if (u > pos.u) continue; // wrapped around; the lap boundary is not a streak
-      const mt = 1 - u;
-      const b = (a, c, d, e) =>
-        mt * mt * mt * a + 3 * mt * mt * u * c + 3 * mt * u * u * d + u * u * u * e;
-      const wx = b(f.p0.x, f.p1.x, f.p2.x, f.p3.x);
-      const wy = b(f.p0.y, f.p1.y, f.p2.y, f.p3.y);
+      const wx = bezier3(f.p0.x, f.p1.x, f.p2.x, f.p3.x, u);
+      const wy = bezier3(f.p0.y, f.p1.y, f.p2.y, f.p3.y, u);
       const age = k / 15;
       const a = 0.22 * night * Math.pow(1 - age, 1.6);
       const w = age < 0.35 ? 3 : 2; // the near wake is broad foam, the far wake narrows
@@ -972,11 +994,7 @@ function drawFerries(ctx, s, t, dayI) {
     }
 
     // the boat itself: halo, hull light with a hot core, and a bow light
-    const hg = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, 14);
-    hg.addColorStop(0, rgb(col, (0.30 * night).toFixed(3)));
-    hg.addColorStop(1, rgb(col, 0));
-    ctx.fillStyle = hg;
-    ctx.fillRect(pos.x - 14, pos.y - 14, 28, 28);
+    drawHalo(ctx, pos.x, pos.y, 14, col, 0.30 * night);
     ctx.fillStyle = rgb(col, (0.60 + 0.40 * night).toFixed(3));
     ctx.fillRect(pos.x - 2, pos.y - 1, 4, 2);
     ctx.fillStyle = rgb([255, 255, 240], (0.35 + 0.35 * night).toFixed(3));
@@ -1104,13 +1122,7 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
     // the same language as the towers' antenna beacons, one scale up
     const on = Math.sin(t * 1.5 + ph) > 0.35;
     const ba = (on ? 0.9 : 0.12) * (0.5 + 0.5 * (1 - dayI));
-    if (on) {
-      const hg = ctx.createRadialGradient(tx, top - 3, 0, tx, top - 3, 16);
-      hg.addColorStop(0, `rgba(255,70,55,${(0.5 * ba).toFixed(3)})`);
-      hg.addColorStop(1, "rgba(255,70,55,0)");
-      ctx.fillStyle = hg;
-      ctx.fillRect(tx - 16, top - 19, 32, 32);
-    }
+    if (on) drawHalo(ctx, tx, top - 3, 16, [255, 70, 55], 0.5 * ba);
     ctx.fillStyle = `rgba(255,64,52,${ba.toFixed(3)})`;
     ctx.fillRect(tx - 1.5, top - 4.5, 3, 3);
 
@@ -1203,11 +1215,7 @@ function drawTrain(ctx, s, t, dayI, tr) {
 
   // the head: a white-hot light with a halo, leaning into the run — the
   // eighth shift's lesson again: a light is only a light with core and company
-  const hg = ctx.createRadialGradient(headX, midY, 0, headX, midY, 18);
-  hg.addColorStop(0, `rgba(255,250,230,${(0.40 * night).toFixed(3)})`);
-  hg.addColorStop(1, "rgba(255,250,230,0)");
-  ctx.fillStyle = hg;
-  ctx.fillRect(headX - 18, midY - 18, 36, 36);
+  drawHalo(ctx, headX, midY, 18, [255, 250, 230], 0.40 * night);
   ctx.fillStyle = `rgba(255,252,240,${(0.50 + 0.50 * night).toFixed(3)})`;
   ctx.fillRect(headX - 1.5, midY - 1.5, 3, 3);
 
@@ -1340,7 +1348,7 @@ function makeGrainTile() {
     }
     if (DEBUG) {
       const st = stormAt(t, scenes[current].stormOffset);
-      const fl = lightningAt(t, st.rainI, scenes[current].stormOffset * 997);
+      const fl = lightningAt(t, st.rainI, stormSeed(scenes[current]));
       const trDbg = trainAt(t, scenes[current].train.offset);
       ctx.fillStyle = "rgba(255,255,255,0.85)";
       ctx.font = "15px monospace";
@@ -1362,5 +1370,6 @@ if (typeof globalThis !== "undefined") {
     PALETTES, cyclePos, sleepAt, skyAt, buildScene, ferryAt, litAmount, DAY_LEN,
     stormAt, lightningAt, STORM_LEN, bridgeCableY,
     trainAt, trainCenterFrac, deckLightDim, TRAIN_LEN, TRAIN_ACTIVE,
+    mod1, bezier3, stormSeed,
   };
 }
