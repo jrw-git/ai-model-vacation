@@ -16,7 +16,22 @@ import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert";
 
-const code = readFileSync(new URL("./city.js", import.meta.url), "utf8");
+// The manifest: index.html's <script src="..."> tags, in order, are the
+// single source of truth for which engine files run and in what order
+// (REFACTORING_MULTIFILE_PLAN §7.2). The expected-list assertion catches a
+// missing AND an extra tag in both directions; while the split hasn't begun
+// the manifest is just ["city.js"].
+const EXPECTED_MANIFEST = ["city.js"];
+{
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const tags = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
+  assert.deepStrictEqual(tags, EXPECTED_MANIFEST,
+    "index.html script manifest must equal the expected list (missing or extra tags both fail; update EXPECTED_MANIFEST deliberately when the split adds files)");
+}
+const engineFiles = EXPECTED_MANIFEST.map((name) => ({
+  name,
+  code: readFileSync(new URL(`./${name}`, import.meta.url), "utf8"),
+}));
 
 // Golden op-hash witness (REFACTORING_MULTIFILE_PLAN §6.2): `--golden` records
 // every pass's FNV-1a op hash and writes golden.json; ordinary runs then
@@ -237,7 +252,14 @@ function runPass(search, label, opts = {}) {
     clearTimeout(id) { timers.delete(id); },
   };
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(code, sandbox, { filename: "city.js" });
+  // Per-file execution in manifest order — the same execution model as
+  // separate <script> tags (Node's vm does not share top-level lexical
+  // declarations across runInNewContext calls, which is exactly why the
+  // engine's files will use IIFEs + globalThis.Harbor). Per-file filenames
+  // localize wiring errors in stack traces.
+  for (const f of engineFiles) {
+    vm.runInNewContext(f.code, sandbox, { filename: f.name });
+  }
   lastSandbox = sandbox;
 
   for (let i = 0; i < frames; i++) {
@@ -401,7 +423,20 @@ total += runPass("?t=120", "resize-during-fade", {
 // The sandbox from the last pass still holds __harbor.
 {
   const H = lastSandbox.__harbor;
-  assert.ok(H, "city.js did not export the __harbor test hook");
+  assert.ok(H, "the engine did not export the __harbor test hook");
+
+  // The export surface is locked: the tests below consume exactly these
+  // keys, so the module split must carry them all across with identical
+  // names (REFACTORING_MULTIFILE_PLAN §7.5). A dropped or renamed export
+  // fails here; an added one fails until it is added to this list
+  // deliberately (computeEnv lands with Step 4a).
+  assert.deepStrictEqual(
+    Object.keys(H).sort(),
+    ["DAY_LEN", "PALETTES", "STORM_LEN", "TRAIN_ACTIVE", "TRAIN_LEN", "bezier3",
+     "bridgeCableY", "buildScene", "cyclePos", "deckLightDim", "ferryAt",
+     "lightningAt", "litAmount", "mod1", "skyAt", "sleepAt", "stats",
+     "stormAt", "stormSeed", "trainAt", "trainCenterFrac"],
+    "__harbor export surface changed — the split must preserve identical keys");
 
   // sleep curve: dark at midnight and noon, full at 3am, gone before sunrise
   assert.equal(H.sleepAt(0), 0);
