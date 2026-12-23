@@ -1267,6 +1267,11 @@ function makeGrainTile() {
 }
 
 // ---------------------------------------------------------------- app
+// Witness counters: how many times the scene table was (re)set, and how many
+// scenes that took real geometry work. Harmless in the browser; the test
+// harness reads them to prove the resize debounce and the scene cache.
+const STATS = { resizes: 0, builds: 0 };
+
 (function main() {
   const canvas = document.getElementById("city");
   const ctx = canvas.getContext("2d");
@@ -1294,13 +1299,52 @@ function makeGrainTile() {
     return idx >= 0 ? idx : 0;
   }
 
+  // The scene table, cached by window size. A drag-resize passes through
+  // dozens of sizes, and the debounce means only the settled one is ever
+  // built — but a return to a size already seen (a fullscreen toggle, a
+  // window dragged back) reuses the cached table instead of rebuilding it.
+  // Recency-ordered, capped at three sizes so a long session cannot grow it.
+  const sceneCache = new Map(); // "WxH" -> scenes
+  let rebuildTimer = null;
+
+  function rebuildScenes() {
+    const key = W + "x" + H;
+    let s = sceneCache.get(key);
+    if (s) {
+      sceneCache.delete(key); // refresh recency
+    } else {
+      s = PALETTES.map((_, i) => buildScene(i, W, H));
+      STATS.builds += s.length;
+      while (sceneCache.size >= 3) sceneCache.delete(sceneCache.keys().next().value);
+    }
+    sceneCache.set(key, s);
+    scenes = s;
+    STATS.resizes++;
+  }
+
   function resize() {
     W = window.innerWidth;
     H = window.innerHeight;
     canvas.width = W;
     canvas.height = H;
-    scenes = PALETTES.map((_, i) => buildScene(i, W, H));
     if (!grainPattern) grainPattern = ctx.createPattern(makeGrainTile(), "repeat");
+  }
+
+  // The first resize must be synchronous: frames need a scene table before
+  // the first rAF fires.
+  function resizeNow() {
+    resize();
+    rebuildScenes();
+  }
+
+  // Drag-resize used to rebuild all eight scenes per event, hammering the
+  // main thread once per pixel of drag. Now the canvas follows the window
+  // immediately (cheap), and the expensive scene rebuild waits for ~150ms of
+  // quiet — one rebuild per settled size, not one per event.
+  function resizeSoon() {
+    resize();
+    if (rebuildTimer !== null) clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => { rebuildTimer = null; rebuildScenes(); }, 150);
   }
 
   function show(i) {
@@ -1312,7 +1356,7 @@ function makeGrainTile() {
     countEl.textContent = String(current + 1).padStart(2, "0") + " / " + String(PALETTES.length).padStart(2, "0");
   }
 
-  window.addEventListener("resize", resize);
+  window.addEventListener("resize", resizeSoon);
   window.addEventListener("hashchange", () => show(sceneFromLocation()));
   window.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight" || e.key === " ") show(current + 1);
@@ -1357,7 +1401,7 @@ function makeGrainTile() {
     requestAnimationFrame(frame);
   }
 
-  resize();
+  resizeNow();
   show(sceneFromLocation());
   prev = -1; // first scene appears without a fade from nothing
   requestAnimationFrame(frame);
@@ -1370,6 +1414,6 @@ if (typeof globalThis !== "undefined") {
     PALETTES, cyclePos, sleepAt, skyAt, buildScene, ferryAt, litAmount, DAY_LEN,
     stormAt, lightningAt, STORM_LEN, bridgeCableY,
     trainAt, trainCenterFrac, deckLightDim, TRAIN_LEN, TRAIN_ACTIVE,
-    mod1, bezier3, stormSeed,
+    mod1, bezier3, stormSeed, stats: STATS,
   };
 }

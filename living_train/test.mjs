@@ -5,8 +5,9 @@
  * sunrise, noon, sunset — via ?t=), checks that every coordinate and color
  * string handed to the canvas is finite and NaN-free, fires every handler
  * mid-animation (including resize during a fade, named-hash navigation, and
- * the full 1–8 keyboard range), and locks the engine's determinism with a
- * seeded op-stream snapshot.
+ * the full 1–8 keyboard range), proves the resize debounce collapses a drag
+ * burst to one rebuild and that a return to a known size hits the scene
+ * cache, and locks the engine's determinism with a seeded op-stream snapshot.
  *
  * Run: node test.mjs
  */
@@ -163,6 +164,11 @@ function runPass(search, label, opts = {}) {
 
   const rafQueue = [];
   const listeners = {};
+  // A real timer queue, so the resize debounce is observable: setTimeout
+  // schedules against sim time, clearTimeout cancels, and due timers fire
+  // before each frame's rAF callback.
+  const timers = new Map();
+  let timerSeq = 1;
   let simTime = 0;
   const sandbox = {
     console,
@@ -182,7 +188,12 @@ function runPass(search, label, opts = {}) {
     location: { search, hash },
     performance: { now: () => simTime },
     requestAnimationFrame(fn) { rafQueue.push(fn); },
-    setTimeout(fn) { return 0; },
+    setTimeout(fn, ms) {
+      const id = timerSeq++;
+      timers.set(id, { fn, at: simTime + (ms || 0) });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(code, sandbox, { filename: "city.js" });
@@ -190,6 +201,9 @@ function runPass(search, label, opts = {}) {
 
   for (let i = 0; i < frames; i++) {
     simTime += 16.7;
+    for (const [id, tm] of [...timers]) {
+      if (tm.at <= simTime) { timers.delete(id); tm.fn(); }
+    }
     const fn = rafQueue.shift();
     assert.ok(fn, `${label} frame ${i}: no animation callback queued`);
     fn(simTime);
@@ -256,6 +270,44 @@ total += runPass("?t=120", "resize-during-fade", {
     assert.equal(elements["scene-count"].textContent, "03 / 08");
   }]]),
 }).drawCalls;
+
+// Resize debounce: a drag burst fires resize events every ~33ms — well
+// inside the 150ms debounce — so the scene table must stay untouched until
+// the drag goes quiet, then rebuild exactly once; and a later return to the
+// initial size must come from the scene cache, not fresh geometry.
+{
+  const stats = (sandbox) => sandbox.__harbor.stats;
+  total += runPass("?t=60", "resize-debounce", {
+    frames: 400,
+    script: [
+      // the drag burst: four sizes, each 2 frames (~33ms) after the last
+      [10, "setw", 1000], [11, "resize"],
+      [12, "setw", 1050], [13, "resize"],
+      [14, "setw", 1100], [15, "resize"],
+      [16, "setw", 1000], [17, "resize"], // settles on 1000x625
+      // the return trip: back to the startup size, which the cache has seen
+      [120, "setw", 1280], [121, "resize"],
+    ],
+    checks: new Map([
+      // frame 25: the last event was at frame 17 (~284ms); the debounce
+      // fires at ~434ms (frame 26) — the table must still be the startup one
+      [25, ({ sandbox }) => {
+        assert.equal(stats(sandbox).resizes, 1, "the drag burst must not rebuild mid-drag");
+        assert.equal(stats(sandbox).builds, 8, "only the startup build should exist");
+      }],
+      // frame 40: the debounce has settled — one rebuild, fresh geometry
+      [40, ({ sandbox }) => {
+        assert.equal(stats(sandbox).resizes, 2, "the settled size must rebuild exactly once");
+        assert.equal(stats(sandbox).builds, 16, "the settled size must build fresh geometry");
+      }],
+      // frame 140: back at 1280x800 — a cache hit, so no new geometry
+      [140, ({ sandbox }) => {
+        assert.equal(stats(sandbox).resizes, 3, "the return trip must swap the table back");
+        assert.equal(stats(sandbox).builds, 16, "a known size must come from the cache");
+      }],
+    ]),
+  }).drawCalls;
+}
 
 // Keyboard 1..8: every palette reachable by number, with the label matching.
 {
@@ -498,4 +550,4 @@ total += runPass("?t=120", "resize-during-fade", {
   }
 }
 
-console.log(`OK — 11 passes, ${total.toLocaleString()} draw calls, no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);
+console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls, no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);
