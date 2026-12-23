@@ -21,8 +21,8 @@ import assert from "node:assert";
 // (REFACTORING_MULTIFILE_PLAN §7.2). The expected-list assertion catches a
 // missing AND an extra tag in both directions; the manifest grows one
 // step at a time as Phase 3 extracts files (Step 2a: math.js, style.js;
-// Step 2b: palettes.js, time.js, weather.js).
-const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city.js"];
+// Step 2b: palettes.js, time.js, weather.js; Step 3a: city-build.js).
+const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city-build.js", "city.js"];
 {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
