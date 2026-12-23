@@ -71,9 +71,17 @@ perf pass are complete; Phase 3 (this plan) is the open committed work.
 `index.html` (56 lines, one `<script src="city.js">` at line 55),
 `README.md`, `screenshots/`.
 
+**Update after Step 0 (2026-12-23):** HEAD `399f0d4` — `--golden` mode landed,
+`golden.json` committed with all 13 pass labels (no subset fallback needed:
+recording measured at 38.6s vs 21.8s baseline = 1.8×, under the 3× threshold).
+Ordinary runs now assert every pass's op hash against `golden.json` and take
+~38s; the guard was verified firing (corrupted `noon` hash → named failure →
+restored). The contract extension is recorded in PROJECT_NOTES §1. Counts
+unchanged, matching §11 exactly.
+
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
-| 0 | Preconditions + `--golden` mode + capture `golden.json` | ☐ not started | | |
+| 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
 | 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☐ | | |
 | 2a | `math.js` + `style.js` | ☐ | | |
 | 2b | `palettes.js` + `time.js` + `weather.js` | ☐ | | |
