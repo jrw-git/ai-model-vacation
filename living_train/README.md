@@ -117,25 +117,58 @@ The other four cities keep both caps, and the table says which is which.
 
 ## Files
 
-- `city.js` — the whole engine (~1349 lines): palettes, `cyclePos`, `sleepAt`,
-  `skyAt`, `stormAt`, `lightningAt`, `bridgeCableY`, `trainAt`,
-  `trainCenterFrac`, `deckLightDim`, `buildScene` (towers, tiers, windows,
-  antennas, ferries, rain drops and glints, the bridge, the train),
-  `litAmount`, `drawFerries`, `drawBridge`, `drawTrain`, water and
-  reflections, grain + vignette. A `globalThis.__harbor` hook exports the
-  pure-math parts, now including `trainAt`, `trainCenterFrac`, and
-  `deckLightDim`, for the test.
-- `index.html` — shell: canvas, title/scene overlays, hint text.
-- `test.mjs` — headless invariant test. Five time passes × 600 frames against
-  a stub DOM, NaN/Infinity checks on every draw call, handler survival, unit
-  checks on `sleepAt`, `ferryAt`, `litAmount`, the lit-window fraction, the
-  storm, the bridge (cable, deck, scaling), and the train: every scene carries
-  a timetable on its own seed stream; the schedule is pure, bounded, and
-  alternating; the span does breathe (the train is on the frame for a real
-  fraction of the cycle); the deck lights dim under the run and stay lit away
-  from it; and the train scales — same offset, same length fraction, same body
-  fraction at two resolutions. `node test.mjs` → ~14.5M draw calls, no NaN,
-  all unit checks pass.
+The engine is thirteen plain `<script>` files sharing one `globalThis.Harbor`
+namespace — no build step, no ES modules, no dependencies, still working from
+`file://`. **Load order is strict:** each file destructures its dependencies
+at load time, so a load-order mistake fails loudly at load (TypeError), never
+at first frame. The order *is* the dependency graph:
+`math → style → palettes → time → weather → city-build → render/* → app`.
+The `<script>` tags in `index.html` are the manifest — `test.mjs` parses them
+and asserts the list, in both directions.
+
+- `math.js` — `mulberry32`, `lerp`, `clamp`, `smooth`, `mod1`, `mix`, `rgb`,
+  `bezier3`; also the `globalThis.Harbor` bootstrap (the only top-level
+  statement in the codebase).
+- `style.js` — the style LUTs: `ALPHA_STEPS` (512 steps), `colorLUTs`,
+  `alphaLUT`, `rgbaQ`, the `WIN_AB` (64) / `RAIN_AB` (24) bucket counts,
+  `drawHalo`.
+- `palettes.js` — `PALETTES`, the eight cities.
+- `time.js` — all the clocks: `DAY_LEN`, `cyclePos`, `sleepAt`, `skyAt`,
+  `nightFactor`, `bridgeCableY`, `TRAIN_LEN`, `TRAIN_ACTIVE`, `trainAt`,
+  `trainCenterFrac`, `deckLightDim`.
+- `weather.js` — the storm's own clock: `STORM_LEN`, `stormAt`, `stormSeed`,
+  `lightningAt`.
+- `city-build.js` — pure geometry/motion, no painting: `buildScene` (towers,
+  tiers, windows, antennas, ferries, rain drops and glints, the bridge, the
+  train), `buildLayer`, `ferryAt`.
+- `render/city.js` — the relit engine: `renderLayer`, `front0`, `litAmount`,
+  `drawLitWindows`, `drawBeacons`.
+- `render/bridge.js` — `warm0`, `drawBridge`, `drawTrain`: the bridge, its
+  beacons and deck lights, the train and its wobbling smear.
+- `render/sky.js` — `drawSky`: sky gradient, stars, twilight glow, sun, moon.
+- `render/water.js` — `drawWater` (water, mirror reflections, window glints,
+  the traveler's column, shimmer, rain glints) and `drawFerries`.
+- `render/weather-fx.js` — `drawWeatherFx`: rain veil, rain buckets, the
+  lightning flash + bolt.
+- `render/scene.js` — `computeEnv` (every per-frame scalar, computed once as
+  a flat pure env) and `drawScene`, the frame orchestrator (fog, layer loop,
+  light pollution, sheen, grain, vignette).
+- `app.js` — `makeGrainTile`, `STATS`, the `main()` IIFE (scene cache, resize
+  debounce, keys, `?t=`, the `?debug=1` HUD), and the `__harbor` export hook
+  for the test.
+- `index.html` — shell: canvas, title/scene overlays, hint text, and the
+  script manifest.
+- `test.mjs` — headless invariant test. Twelve passes against a stub DOM
+  (time passes, named/numeric hash witnesses, resize-during-fade, resize
+  debounce + scene cache, keyboard 1–8, debug HUD, seeded snapshot A/B),
+  NaN/Infinity checks on every draw call, per-pass draw-call budgets
+  (`DRAW_BUDGETS`), golden op-hash assertions against `golden.json`, and the
+  unit section (sleep curve, ferry/cable/train checks, the lightKey
+  injectivity lock, `computeEnv` finitude/agreement/purity). `node test.mjs`
+  → 27,139,490 draw calls, all within budget, golden hashes match; `--golden`
+  re-records — a deliberate act only, never to make a red suite green.
+- `golden.json` — pass label → golden op hash: the byte-level witness of the
+  module split (Phase 3).
 - `screenshots/` — witness captures, `draft1_*`: the eight midspan witnesses
   (one per palette, direction as tabled), the emerald debug frame
   (`t=492.056`, `train=0.50`, the run surviving its own capture delay), and

@@ -158,24 +158,40 @@ takes its own seed stream). `living_train` is the current tip.
 
 ### Where it stands
 
-- **Suite is green at HEAD** (`8003990`; code identical to `82fbc84`):
-  `node test.mjs` (~20s) → 12 passes, 27,139,490 draw calls, all within
-  budget. Working tree clean, all on `main` (2 commits ahead of origin,
-  unpushed).
-- **Phases 0–2 and the Phase 4 perf pass are complete.** Engine fully
-  deterministic in `t` (seeded + unseeded op-stream snapshots match).
+- **Suite is green at HEAD** (`living_train: phase 3 step 5 — close-out`):
+  `node test.mjs` (~35s with golden assertions) → 12 passes, 27,139,490 draw
+  calls, all within budget, all 13 golden op hashes identical, all counts
+  match the witness table below exactly. Working tree clean, all on `main`
+  (unpushed — do not push unless asked).
+- **Phases 0–4 AND Phase 3 (the module split) are complete.** `city.js` is
+  gone; the engine is thirteen plain `<script>` files sharing one
+  `globalThis.Harbor` namespace (file map below). Engine fully deterministic
+  in `t` (seeded + unseeded op-stream snapshots match).
 - **GUARDRAILS.md has been folded into this file** (§1). The standalone
   `living_train/GUARDRAILS.md` is gone; this is the single source.
 
 ### Commit lineage (newest first)
 
-- `8003990` new guardrails prototype (GUARDRAILS.md — now folded into §1)
-- `82fbc84` living_train: phase 4 — perf pass (style LUTs, batched windows + rain, draw-call budgets)
-- `39455a8` living_train: add GUARDRAILS.md — determinism contract and acceptance criteria
-- `4aab640` living_train: phase 2 — resize debounce + scene cache
-- `ceed6ea` living_train: phase 1 extractions (mod1, bezier3, stormSeed, drawHalo)
-- `560d684` living_train: fold in determinism fixes (nightFactor, seeded grain, PALETTES.length keys)
-- `255dbec` refactoring pass phase 1 (prior session)
+Phase 3 (the split — one commit per step, tracker commits interleaved):
+
+- `a8914ce` step 4d — debug HUD consumes computeEnv
+- `9332059` step 4c — extract render/sky.js, render/water.js, render/weather-fx.js
+- `abc8deb` step 4b — computeEnv wired in; renderer signatures unified
+- `026fbdc` step 4a — computeEnv + unit tests (no behavior change)
+- `49da21d` + `cf7207c` step 3c (split) — render/bridge.js, render/water.js,
+  render/scene.js, app.js; **city.js removed**
+- `c3fec89` step 3b — extract render/city.js
+- `43cb7f0` step 3a — extract city-build.js
+- `432bec2` step 2b — extract palettes.js, time.js, weather.js
+- `9855c5a` step 2a — extract math.js + style.js
+- `04b6de0` step 1 — harness readiness (manifest, per-file vm, key lock)
+- `399f0d4` step 0 — golden op-hash capture (`--golden` mode, golden.json)
+
+Before that: `bdeedc2`/`044b4b6`/`56ac164` (plan-file churn, reverted — code
+identical to `5d788e3`), `5d788e3` fold GUARDRAILS into PROJECT_NOTES,
+`8003990` guardrails prototype, `82fbc84` phase 4 perf pass, `39455a8`
+GUARDRAILS.md, `4aab640` phase 2 debounce+cache, `ceed6ea` phase 1
+extractions, `560d684` determinism fixes, `255dbec` phase 1.
 
 ### Phase 4 highlights (what shipped, for context)
 
@@ -192,7 +208,9 @@ takes its own seed stream). `living_train` is the current tip.
 - **Budget guard:** `DRAW_BUDGETS` in `test.mjs` (label → cap, measured ×
   ~1.3), enforced in `runPass`, fails by name; verified firing.
 
-### Per-pass witness counts (budget caps in parens) — verified 2026-12-22
+### Per-pass witness counts (budget caps in parens) — verified 2026-12-22,
+and re-verified unchanged through the whole of Phase 3 (no count moved in any
+step; the golden op hashes are byte-identical to Step 0's capture)
 
 midnight 5,576,044 (7.25M) · small hours 1,738,336 (2.26M) · sunrise
 1,102,735 (1.435M) · noon 671,480 (875K) · sunset 4,214,390 (5.48M) ·
@@ -201,27 +219,42 @@ debug-hud 517,718 (675K) · named-hash 1,772,859 (2.305M) · numeric-hash
 741,427 (965K) · keyboard-1-to-8 8,672,092 (11.275M) · snapshot-A/B 520,561
 each (678K).
 
-### Phase 3 — module split (NEXT; re-review §1 before starting)
+### Phase 3 — module split (DONE 2026-12-23; the plan is `living_train/REFACTORING_MULTIFILE_PLAN.md`)
 
-`city.js` is 1,492 lines. **Hard constraints:** working from `file://`, no
-build step ⇒ plain `<script>` tags sharing one namespace (e.g.
-`Harbor.math`, `Harbor.render`), **not** ES modules (CORS-blocked on
-`file://`). No dependencies. Start only with the suite green immediately
-before.
+`city.js` (1,492 lines) became thirteen plain `<script>` files sharing one
+`globalThis.Harbor` namespace — no build step, no ES modules, no dependencies,
+still working from `file://`. Pure motion throughout, witnessed by golden op
+hashes (byte-identical at every step; the one semantic addition, `computeEnv`,
+landed as pure dead code first and was wired in under the same witness).
 
-Proposed files: `math.js`, `palettes.js`, `time.js`, `weather.js`,
-`city-build.js`, `render/*.js`, `app.js`. Each renderer takes
-`(ctx, scene, env)` from a single `computeEnv(scene, t)` that precomputes all
-per-frame scalars once — this also kills the storm/lightning/train
-recomputation currently duplicated between `drawScene` and the debug HUD.
-`test.mjs` adapts by loading each file into the same `vm` sandbox (or
-concatenating). **`STATS` + `__harbor` exports must survive the split**
-(tests read `__harbor.stats` and the pure-function hooks).
-`drawWobbleReflection` seam gets designed here — deferred from Phase 1
-because the four reflection sites don't share geometry (ferry 2×6+2×5, deck
-lights 2×5+2×4, beacon 3×(2×5) loop with per-segment wobble, train smear
-3×5+2×4 with different x-offsets); unifying changes pixels or needs a
-~10-param helper.
+**File map (load order is strict — the manifest order *is* the dependency
+graph; each file destructures its dependencies at load time, so a mistake
+fails loudly at load):**
+
+- `math.js` — mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3; the
+  `globalThis.Harbor` bootstrap (the only top-level statement)
+- `style.js` — ALPHA_STEPS, colorLUTs, alphaLUT, rgbaQ, WIN_AB, RAIN_AB, drawHalo
+- `palettes.js` — PALETTES
+- `time.js` — DAY_LEN, cyclePos, sleepAt, skyAt, nightFactor, bridgeCableY,
+  TRAIN_LEN, TRAIN_ACTIVE, trainAt, trainCenterFrac, deckLightDim
+- `weather.js` — STORM_LEN, stormAt, stormSeed, lightningAt
+- `city-build.js` — buildScene, buildLayer, ferryAt (pure geometry/motion)
+- `render/city.js` — renderLayer, front0, litAmount, drawLitWindows, drawBeacons
+- `render/bridge.js` — warm0, drawBridge, drawTrain
+- `render/sky.js` — drawSky
+- `render/water.js` — drawWater, drawFerries
+- `render/weather-fx.js` — drawWeatherFx
+- `render/scene.js` — computeEnv + drawScene (the orchestrator)
+- `app.js` — makeGrainTile, STATS, main() IIFE, debug HUD, `__harbor` export
+
+`STATS` + `__harbor` survived the split with an identical key list (§7.5 of
+the plan), plus `computeEnv` — mechanically enforced by the key-lock test in
+`test.mjs`. Renderers take `(ctx, s, env)` from `computeEnv(s, t)`; the
+storm/lightning/train duplication between `drawScene` and the debug HUD is
+dead. The `drawWobbleReflection` seam was **deliberately not unified** (the
+four sites differ in geometry and sine law; a helper needs ~10 parameters and
+risks pixel drift) — documented in the comment block at the top of
+`render/scene.js`; revisit only if a fifth site appears.
 
 ### Remaining polish (optional, after Phase 3 or interleaved)
 

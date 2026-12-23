@@ -11,6 +11,23 @@
 // destructures its dependencies at load time (§7.1), so the manifest order
 // is the dependency graph.
 
+// ---------------------------------------------------------------- wobble seam
+// The four wobbling-reflection sites across render/ are DELIBERATELY not
+// shared (REFACTORING_MULTIFILE_PLAN §7.6 — settled in review, do not
+// relitigate mid-execution):
+//   · ferry reflection      render/water.js  (drawFerries): two dashes 2×6 +
+//     2×5, ω = 2.1, phase from pos.x + f.offset, alphas 0.22 / 0.12 · night
+//   · deck-light reflections render/bridge.js (drawBridge): 2×5 + 2×4,
+//     ω = 1.7, phase from x, alphas modulated by travel × deckLightDim
+//   · beacon reflections    render/bridge.js  (drawBeacons): a 3×(2×5) loop,
+//     per-segment ω = 1.9 + k·1.3, amplitude 2 + k, alphas 0.14·(1 − k·0.28)
+//   · train smear           render/bridge.js  (drawTrain): 3×5 + 2×4,
+//     ω = 2.4 / 1.8, moving x under the girder
+// They differ in geometry AND sine law. A unifying helper needs ~10
+// parameters and risks pixel drift for duplication not actually removed —
+// Phase 3 is pure motion, so the four sites stay in place. Revisit only if a
+// fifth site appears.
+
 (() => {
   "use strict";
 

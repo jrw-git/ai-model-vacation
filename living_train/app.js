@@ -65,8 +65,6 @@
   const { mulberry32, clamp } = Harbor.math;
   const { PALETTES } = Harbor.palettes;
   const { buildScene } = Harbor.build;
-  const { stormAt, lightningAt, stormSeed } = Harbor.weather;
-  const { trainAt } = Harbor.time;
   const { drawScene, computeEnv } = Harbor.render.scene;
 
 // ---------------------------------------------------------------- grain
