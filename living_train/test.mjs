@@ -11,11 +11,27 @@
  *
  * Run: node test.mjs
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert";
 
 const code = readFileSync(new URL("./city.js", import.meta.url), "utf8");
+
+// Golden op hashes — the primary witness for the Phase 3 module split.
+// `node test.mjs --golden` records every pass's op hash into golden.json;
+// a normal run records every pass and asserts each hash against the file.
+// The witness ladder, strongest first: golden hashes (bytes) > per-pass
+// draw-call counts (shape) > snapshot A/B (nondeterminism) > budgets (caps).
+// Re-cutting golden.json is a deliberate act alongside an explicitly flagged
+// op change — never to make a red suite green.
+const GOLDEN_MODE = process.argv.includes("--golden");
+const goldenPath = new URL("./golden.json", import.meta.url);
+const golden = GOLDEN_MODE
+  ? null
+  : existsSync(goldenPath)
+    ? JSON.parse(readFileSync(goldenPath, "utf8"))
+    : null;
+const goldenLog = {}; // label -> opHash, filled whenever a pass records
 
 let lastSandbox = null; // the most recent pass's VM sandbox, for unit checks
 
@@ -77,9 +93,10 @@ function runPass(search, label, opts = {}) {
     script = DEFAULT_SCRIPT,
     hash = "",
     seed = null,
-    record = false,
+    record: recordOpt = false,
     checks = null, // Map<frame, fn(api)> for mid-run assertions
   } = opts;
+  const record = GOLDEN_MODE || recordOpt;
 
   let drawCalls = 0;
   const offenders = [];
@@ -143,7 +160,7 @@ function runPass(search, label, opts = {}) {
       arc(...a) { checkNums("arc", a); },
       fill() { drawCalls++; if (record) noteOp(`fill ${_fill}`); },
       stroke() { drawCalls++; if (record) noteOp(`stroke ${_stroke} ${this.lineWidth}`); },
-      fillText(...a) { checkNums("fillText", a); },
+      fillText(...a) { checkNums("fillText", a); if (record) noteOp(`fillText(${a.join(",")}) ${this.font}`); },
       save() {},
       restore() {},
       translate(...a) { checkNums("translate", a); if (record) noteOp(`translate(${a.join(",")})`); },
@@ -251,6 +268,13 @@ function runPass(search, label, opts = {}) {
   if (maxDraw !== undefined) {
     assert.ok(drawCalls <= maxDraw,
       `${label}: draw-call budget blown — ${drawCalls.toLocaleString()} > ${maxDraw.toLocaleString()}`);
+  }
+  if (record) {
+    goldenLog[label] = opHash;
+    if (golden && golden[label] !== undefined) {
+      assert.equal(opHash, golden[label],
+        `${label}: golden op hash moved — the op stream changed. A refactor step must be byte-identical; any movement is stop-and-investigate, never re-cut to green.`);
+    }
   }
   assert.match(elements["scene-count"].textContent, /^\d{2} \/ 08$/);
   assert.match(elements["scene-name"].textContent, /^[a-z ]+$/);
@@ -581,6 +605,11 @@ total += runPass("?t=120", "resize-during-fade", {
     assert.equal(s1.train.lenFrac, s2.train.lenFrac, "train length must be a pure fraction");
     assert.equal(s1.train.bodyFrac, s2.train.bodyFrac, "train body must be a pure fraction");
   }
+}
+
+if (GOLDEN_MODE) {
+  writeFileSync(goldenPath, JSON.stringify(goldenLog, null, 2) + "\n");
+  console.log(`golden: recorded ${Object.keys(goldenLog).length} pass hashes to golden.json`);
 }
 
 for (const line of passLog) console.log(`  ${line}`);
