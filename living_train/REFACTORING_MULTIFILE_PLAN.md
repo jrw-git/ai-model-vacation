@@ -161,7 +161,7 @@ key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
 | 4b | `drawScene` consumes env; renderer signatures unified | ☑ done 2026-12-23 | `abc8deb` | Step 4c — inline-section extraction |
 | 4c | Inline-section extraction (sky / water / weather-fx) | ☑ done 2026-12-23 | `9332059` | Step 4d — HUD dedup |
 | 4d | HUD dedup | ☑ done 2026-12-23 | `a8914ce` | Step 5 — close-out |
-| 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
+| 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☑ done 2026-12-23 | `243bcfc` | **Phase 3 COMPLETE** — nothing remains in this plan |
 
 **Update after Step 4a (2026-12-23):** HEAD `026fbdc` — `computeEnv(s, t)`
 added to `render/scene.js` per §7.3: the flat ~22-field env (t, cp, alt, top,
@@ -213,6 +213,18 @@ Manifest now `["math.js", "style.js", "palettes.js", "time.js", "weather.js",
 Pure motion (single commit, no split): 12 passes, 27,139,490 draw calls, all
 counts match §11 exactly, golden hashes identical (13 passes), snapshot A/B
 matches, key lock green.
+
+**Update after Step 5 (2026-12-23):** HEAD `243bcfc` — close-out done:
+`__harbor` key audit (22 keys = §7.5 + `computeEnv`; key-lock list matches);
+README file map updated to the final 13-file layout with the load-order rule;
+wobble-reflection comment block added atop `render/scene.js` (§7.6 — the four
+sites deliberately not shared); PROJECT_NOTES §3 updated (file map, commit
+lineage; witness table unchanged — no counts moved); full Phase-3 diff review
+clean, Step 4b's diff contains only intended changes; the unused
+`stormAt`/`lightningAt`/`stormSeed`/`trainAt` destructure pruned from app.js
+(Step 4d's flagged cleanup — binding-only, op stream unmoved). Witness:
+12 passes, 27,139,490 draw calls, all counts match §11 exactly, golden hashes
+identical (13 passes), snapshot A/B matches, key lock green.
 
 **Update after Step 4d (2026-12-23):** HEAD `a8914ce` — the debug HUD in
 `app.js`'s `frame()` now calls `computeEnv(scenes[current], t)` and reads
