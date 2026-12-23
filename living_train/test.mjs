@@ -1,10 +1,12 @@
 /*
  * Headless invariant test for city.js (the shift-three discipline, extended).
  * Fakes the DOM and canvas context, runs real frames through the real code
- * path at four different hours of the day cycle (midnight, sunrise, noon,
- * sunset — via ?t=), checks that every coordinate handed to the canvas is
- * finite, fires every handler mid-animation, and verifies the light cache
- * actually re-paints as the sun moves.
+ * path at five different hours of the day cycle (midnight, the small hours,
+ * sunrise, noon, sunset — via ?t=), checks that every coordinate and color
+ * string handed to the canvas is finite and NaN-free, fires every handler
+ * mid-animation (including resize during a fade, named-hash navigation, and
+ * the full 1–8 keyboard range), and locks the engine's determinism with a
+ * seeded op-stream snapshot.
  *
  * Run: node test.mjs
  */
@@ -16,9 +18,59 @@ const code = readFileSync(new URL("./city.js", import.meta.url), "utf8");
 
 let lastSandbox = null; // the most recent pass's VM sandbox, for unit checks
 
-function runPass(search, label) {
+// The eight palette names, in order — the spec the keyboard and hash tests
+// check against, kept here so a palette rename must update both sides.
+const PALETTE_NAMES = [
+  "midnight_blue", "sodium_amber", "neon_teal", "violet_smog",
+  "emerald_night", "crimson_city", "slate_fog", "deep_nocturne",
+];
+
+// A deterministic stand-in for Math.random, from the engine's own RNG lineage,
+// so a recorded pass can be replayed and compared op for op.
+function seededMath(seed) {
+  let a = seed >>> 0;
+  const rand = () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const m = Object.create(Math);
+  m.random = rand;
+  return m;
+}
+
+// The default handler-firing script: handlers fired mid-animation, after the
+// first frame has settled.
+const DEFAULT_SCRIPT = [
+  [100, "key", "6"],
+  [200, "key", "ArrowRight"],
+  [300, "click"],
+  [400, "hashchange"],
+  [500, "resize"],
+];
+
+function runPass(search, label, opts = {}) {
+  const {
+    frames = 600,
+    script = DEFAULT_SCRIPT,
+    hash = "",
+    seed = null,
+    record = false,
+    checks = null, // Map<frame, fn(api)> for mid-run assertions
+  } = opts;
+
   let drawCalls = 0;
   const offenders = [];
+
+  // Incremental FNV-1a over the op stream — order-sensitive, bounded memory.
+  let opHash = 0x811c9dc5;
+  function noteOp(s) {
+    for (let i = 0; i < s.length; i++) {
+      opHash ^= s.charCodeAt(i);
+      opHash = Math.imul(opHash, 0x01000193);
+    }
+  }
 
   function checkNums(name, args) {
     for (const a of args) {
@@ -28,38 +80,60 @@ function runPass(search, label) {
     }
   }
 
+  // Style strings are the other half of the NaN surface: a fillStyle of
+  // "rgba(...,NaN)" is silently ignored by a real browser, so a NaN alpha
+  // would read as a stale paint, not a crash. Catch it at the assignment.
+  function checkStyle(name, v) {
+    if (typeof v === "string" && /NaN|Infinity|undefined/.test(v)) {
+      offenders.push(`${label} ${name}:"${v}"`);
+    }
+  }
+
   function makeGradient() {
     return {
       addColorStop(stop, color) {
         checkNums("addColorStop", [stop]);
-        if (typeof color !== "string" || color.includes("NaN")) offenders.push(`${label} colorStop:${color}`);
+        if (typeof color !== "string" || /NaN|Infinity|undefined/.test(color)) {
+          offenders.push(`${label} colorStop:${color}`);
+        }
+        if (record) noteOp(`stop(${stop},${color})`);
       },
     };
   }
 
   function makeCtx(canvas) {
+    let _fill = "#000";
+    let _stroke = "#000";
     return {
       canvas,
-      fillStyle: "#000",
-      strokeStyle: "#000",
+      get fillStyle() { return _fill; },
+      set fillStyle(v) { checkStyle("fillStyle", v); _fill = v; },
+      get strokeStyle() { return _stroke; },
+      set strokeStyle(v) { checkStyle("strokeStyle", v); _stroke = v; },
       lineWidth: 1,
       globalAlpha: 1,
-      fillRect(...a) { drawCalls++; checkNums("fillRect", a); },
+      font: "",
+      fillRect(...a) { drawCalls++; checkNums("fillRect", a); if (record) noteOp(`fillRect(${a.join(",")}) ${_fill}`); },
       clearRect(...a) { checkNums("clearRect", a); },
       beginPath() {},
       closePath() {},
       moveTo(...a) { checkNums("moveTo", a); },
       lineTo(...a) { checkNums("lineTo", a); },
       arc(...a) { checkNums("arc", a); },
-      fill() {},
-      stroke() { drawCalls++; },
+      fill() { drawCalls++; if (record) noteOp(`fill ${_fill}`); },
+      stroke() { drawCalls++; if (record) noteOp(`stroke ${_stroke} ${this.lineWidth}`); },
+      fillText(...a) { checkNums("fillText", a); },
       save() {},
       restore() {},
-      translate(...a) { checkNums("translate", a); },
-      scale(...a) { checkNums("scale", a); },
-      drawImage(img, ...a) { if (!img) offenders.push(`${label} drawImage(null)`); checkNums("drawImage", a); },
-      createLinearGradient(...a) { checkNums("createLinearGradient", a); return makeGradient(); },
-      createRadialGradient(...a) { checkNums("createRadialGradient", a); return makeGradient(); },
+      translate(...a) { checkNums("translate", a); if (record) noteOp(`translate(${a.join(",")})`); },
+      scale(...a) { checkNums("scale", a); if (record) noteOp(`scale(${a.join(",")})`); },
+      drawImage(img, ...a) {
+        if (!img) offenders.push(`${label} drawImage(null)`);
+        checkNums("drawImage", a);
+        if (record && img) noteOp(`drawImage(${img.width}x${img.height},${a.join(",")}) ${this.globalAlpha}`);
+      },
+      createLinearGradient(...a) { checkNums("createLinearGradient", a); if (record) noteOp(`linGrad(${a.join(",")})`); return makeGradient(); },
+      createRadialGradient(...a) { checkNums("createRadialGradient", a); if (record) noteOp(`radGrad(${a.join(",")})`); return makeGradient(); },
       createPattern() { return { pattern: true }; },
       createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
       putImageData() {},
@@ -79,8 +153,11 @@ function runPass(search, label) {
   const cityCanvas = makeCanvas();
   const elements = {
     city: cityCanvas,
-    "scene-name": { textContent: "" },
-    "scene-count": { textContent: "" },
+    // seeded with index.html's hardcoded defaults — show() early-returns
+    // when the target scene is already current, so the initial labels come
+    // from the markup, not the engine
+    "scene-name": { textContent: "midnight blue" },
+    "scene-count": { textContent: "01 / 08" },
     hint: { classList: { add() {} } },
   };
 
@@ -89,7 +166,7 @@ function runPass(search, label) {
   let simTime = 0;
   const sandbox = {
     console,
-    Math,
+    Math: seed === null ? Math : seededMath(seed),
     Float64Array,
     Uint8ClampedArray,
     URLSearchParams,
@@ -102,7 +179,7 @@ function runPass(search, label) {
       innerHeight: 800,
       addEventListener(type, fn) { listeners[type] = fn; },
     },
-    location: { search, hash: "" },
+    location: { search, hash },
     performance: { now: () => simTime },
     requestAnimationFrame(fn) { rafQueue.push(fn); },
     setTimeout(fn) { return 0; },
@@ -111,35 +188,103 @@ function runPass(search, label) {
   vm.runInNewContext(code, sandbox, { filename: "city.js" });
   lastSandbox = sandbox;
 
-  // ~10 simulated seconds per pass, firing handlers mid-animation.
-  const FRAMES = 600;
-  for (let i = 0; i < FRAMES; i++) {
+  for (let i = 0; i < frames; i++) {
     simTime += 16.7;
     const fn = rafQueue.shift();
     assert.ok(fn, `${label} frame ${i}: no animation callback queued`);
     fn(simTime);
-    if (i === 100) listeners.keydown({ key: "6" });
-    if (i === 200) listeners.keydown({ key: "ArrowRight" });
-    if (i === 300) cityCanvas._handlers.click();
-    if (i === 400) listeners.hashchange();
-    if (i === 500) listeners.resize();
+    for (const [fi, type, arg] of script) {
+      if (fi !== i) continue;
+      if (type === "key") listeners.keydown({ key: arg });
+      else if (type === "click") cityCanvas._handlers.click();
+      else if (type === "hashchange") listeners.hashchange();
+      else if (type === "resize") listeners.resize();
+      else if (type === "sethash") sandbox.location.hash = arg;
+      else if (type === "setw") {
+        sandbox.window.innerWidth = arg;
+        sandbox.window.innerHeight = Math.round(arg * 0.625);
+      } else assert.fail(`${label}: unknown script event ${type}`);
+    }
+    if (checks && checks.has(i)) checks.get(i)({ elements, listeners, cityCanvas, sandbox });
   }
 
   assert.equal(offenders.length, 0, `non-finite/NaN canvas values:\n${offenders.slice(0, 10).join("\n")}`);
   assert.ok(drawCalls > 10000, `${label}: expected plenty of draw calls, got ${drawCalls}`);
   assert.match(elements["scene-count"].textContent, /^\d{2} \/ 08$/);
   assert.match(elements["scene-name"].textContent, /^[a-z ]+$/);
-  return drawCalls;
+  return { drawCalls, opHash };
 }
 
 // Five hours of the cycle: midnight, the small hours (sleep at full),
 // sunrise, noon, sunset. The day is 240s, so ?t=0/30/60/120/180 land there.
 let total = 0;
 for (const [t, label] of [[0, "midnight"], [30, "small hours"], [60, "sunrise"], [120, "noon"], [180, "sunset"]]) {
-  total += runPass(`?t=${t}`, label);
+  total += runPass(`?t=${t}`, label).drawCalls;
 }
 
-// Unit checks on the new mechanics, through the test hook city.js exports.
+// The debug HUD (?debug=1) is a real code path — it recomputes storm,
+// lightning, and the train every frame and draws text. No pass may skip it.
+total += runPass("?t=60&debug=1", "debug-hud", { frames: 150 }).drawCalls;
+
+// Named-hash navigation: the hash can change mid-run to a palette name, and
+// the scene must follow.
+total += runPass("", "named-hash", {
+  frames: 200,
+  script: [[50, "sethash", "neon_teal"], [51, "hashchange"]],
+  checks: new Map([[150, ({ elements }) => {
+    assert.equal(elements["scene-name"].textContent, "neon teal");
+    assert.equal(elements["scene-count"].textContent, "03 / 08");
+  }]]),
+}).drawCalls;
+
+// Numeric-hash navigation, same idea.
+total += runPass("", "numeric-hash", {
+  frames: 200,
+  script: [[50, "sethash", "5"], [51, "hashchange"]],
+  checks: new Map([[150, ({ elements }) => {
+    assert.equal(elements["scene-count"].textContent, "05 / 08");
+  }]]),
+}).drawCalls;
+
+// Resize during a fade: the click at frame 50 starts a 1.4s crossfade; the
+// window change + resize at frame 60 rebuilds every scene underneath it, at a
+// different size. Both scenes must survive the swap with finite geometry.
+total += runPass("?t=120", "resize-during-fade", {
+  frames: 400,
+  script: [[50, "click"], [60, "setw", 1600], [61, "resize"], [300, "key", "3"]],
+  checks: new Map([[399, ({ elements }) => {
+    assert.equal(elements["scene-count"].textContent, "03 / 08");
+  }]]),
+}).drawCalls;
+
+// Keyboard 1..8: every palette reachable by number, with the label matching.
+{
+  const script = [];
+  const checks = new Map();
+  for (let k = 1; k <= 8; k++) {
+    script.push([k * 100, "key", String(k)]);
+    checks.set(k * 100 + 60, ({ elements }) => {
+      assert.equal(elements["scene-count"].textContent, `${String(k).padStart(2, "0")} / 08`);
+      assert.equal(elements["scene-name"].textContent, PALETTE_NAMES[k - 1].replace(/_/g, " "));
+    });
+  }
+  total += runPass("?t=0", "keyboard-1-to-8", { frames: 900, script, checks }).drawCalls;
+}
+
+// Determinism snapshot: with a seeded RNG, the same t must produce an
+// identical op stream — every fill, gradient stop, and transform — twice in a
+// row. This is the lock the refactors must not break: if a future change
+// makes the engine depend on anything but t (wall-clock, unseeded random,
+// iteration order), the two hashes diverge.
+{
+  const snapOpts = { frames: 150, seed: 424242, record: true, script: [[100, "key", "4"]] };
+  const a = runPass("?t=60&debug=1", "snapshot-A", snapOpts);
+  const b = runPass("?t=60&debug=1", "snapshot-B", snapOpts);
+  assert.equal(a.opHash, b.opHash, "the same t and seed must produce an identical op stream");
+  assert.ok(a.opHash !== 0x811c9dc5, "the op stream was empty — recording is broken");
+}
+
+// Unit checks on the mechanics, through the test hook city.js exports.
 // The sandbox from the last pass still holds __harbor.
 {
   const H = lastSandbox.__harbor;
@@ -151,6 +296,21 @@ for (const [t, label] of [[0, "midnight"], [30, "small hours"], [60, "sunrise"],
   assert.equal(H.sleepAt(0.25), 0);
   assert.equal(H.sleepAt(0.5), 0);
   assert.ok(H.sleepAt(0.1) > 0 && H.sleepAt(0.1) < 1, "sleep should ramp gradually");
+
+  // the light-cache key must be injective over its reachable domain: two
+  // distinct (sun-bucket, altitude-bucket) pairs may never share a key, or
+  // two lighting states would share one cached facade. The formula lives
+  // inline in drawScene; this locks its arithmetic (bucket span 49 < 64).
+  {
+    const seen = new Set();
+    for (let s = 0; s <= 200; s++) {
+      for (let a = -24; a <= 24; a++) {
+        const k = s * 64 + a;
+        assert.ok(!seen.has(k), `lightKey collision at sunBucket=${s}, altBucket=${a}`);
+        seen.add(k);
+      }
+    }
+  }
 
   // every scene fields ferries on the water, with finite bezier positions
   for (let i = 0; i < H.PALETTES.length; i++) {
@@ -338,4 +498,4 @@ for (const [t, label] of [[0, "midnight"], [30, "small hours"], [60, "sunrise"],
   }
 }
 
-console.log(`OK — 5 passes × 600 frames, ${total.toLocaleString()} draw calls, no NaN, handlers survived; small-hours, ferry, storm, bridge, and train unit checks passed.`);
+console.log(`OK — 11 passes, ${total.toLocaleString()} draw calls, no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);

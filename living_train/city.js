@@ -930,7 +930,7 @@ function drawLitWindows(ctx, L, darkness, sleep, t) {
 // wobbling reflection beneath. The wake samples in path-time and skips any
 // point whose lap has wrapped, so no streak ever spans the whole harbor.
 function drawFerries(ctx, s, t, dayI) {
-  const night = 0.35 + 0.65 * (1 - dayI); // they run day and night; the night reads them
+  const night = 0.30 + 0.70 * (1 - dayI); // they run day and night; the night reads them
   for (const f of s.ferries) {
     const col = f.green ? [140, 255, 170] : [255, 236, 180];
     const pos = ferryAt(f, t);
