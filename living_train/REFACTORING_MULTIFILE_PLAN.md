@@ -82,7 +82,7 @@ unchanged, matching §11 exactly.
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
 | 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
-| 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☐ | | |
+| 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☑ done 2026-12-23 | `04b6de0` | Step 2a — math.js + style.js |
 | 2a | `math.js` + `style.js` | ☐ | | |
 | 2b | `palettes.js` + `time.js` + `weather.js` | ☐ | | |
 | 3a | `city-build.js` | ☐ | | |
