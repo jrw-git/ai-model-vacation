@@ -23,8 +23,9 @@ import assert from "node:assert";
 // step at a time as Phase 3 extracts files (Step 2a: math.js, style.js;
 // Step 2b: palettes.js, time.js, weather.js; Step 3a: city-build.js;
 // Step 3b: render/city.js; Step 3c: render/bridge.js, render/water.js,
-// render/scene.js, app.js — city.js removed).
-const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city-build.js", "render/city.js", "render/bridge.js", "render/water.js", "render/scene.js", "app.js"];
+// render/scene.js, app.js — city.js removed; Step 4c: render/sky.js,
+// render/weather-fx.js).
+const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city-build.js", "render/city.js", "render/bridge.js", "render/sky.js", "render/water.js", "render/weather-fx.js", "render/scene.js", "app.js"];
 {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
