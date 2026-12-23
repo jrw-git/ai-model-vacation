@@ -160,7 +160,7 @@ key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
 | 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☑ done 2026-12-23 | `026fbdc` | Step 4b — drawScene consumes env; signatures unified |
 | 4b | `drawScene` consumes env; renderer signatures unified | ☑ done 2026-12-23 | `abc8deb` | Step 4c — inline-section extraction |
 | 4c | Inline-section extraction (sky / water / weather-fx) | ☑ done 2026-12-23 | `9332059` | Step 4d — HUD dedup |
-| 4d | HUD dedup | ☐ | | |
+| 4d | HUD dedup | ☑ done 2026-12-23 | `a8914ce` | Step 5 — close-out |
 | 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
 
 **Update after Step 4a (2026-12-23):** HEAD `026fbdc` — `computeEnv(s, t)`
@@ -213,6 +213,19 @@ Manifest now `["math.js", "style.js", "palettes.js", "time.js", "weather.js",
 Pure motion (single commit, no split): 12 passes, 27,139,490 draw calls, all
 counts match §11 exactly, golden hashes identical (13 passes), snapshot A/B
 matches, key lock green.
+
+**Update after Step 4d (2026-12-23):** HEAD `a8914ce` — the debug HUD in
+`app.js`'s `frame()` now calls `computeEnv(scenes[current], t)` and reads
+`env.rainI`/`env.flash`/`env.tr` instead of re-deriving `stormAt`/
+`lightningAt`/`trainAt` itself — the last known duplication from §5 is dead.
+`computeEnv` is pure and zero-op, so the op stream cannot move; the `fillText`
+template is the same expressions in the same order, and the `debug-hud` golden
+hash proves character-identical output. Note: the load-time destructure of
+`stormAt, lightningAt, stormSeed` (Harbor.weather) and `trainAt` (Harbor.time)
+at the top of app.js is now unused there — left untouched per the step's scope
+rule ("no other part of app.js"); Step 5's close-out may prune it. Witness:
+12 passes, 27,139,490 draw calls, all counts match §11 exactly, golden hashes
+identical (13 passes), snapshot A/B matches, key lock green.
 
 ---
 
