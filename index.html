@@ -121,12 +121,67 @@
   .card-desc {
     font-size: 13px;
     color: var(--muted);
-    margin: 0 0 14px;
+    margin: 0 0 12px;
+  }
+  .card-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin: 0 0 12px;
+  }
+  .card-links a {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--live);
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(122, 215, 200, 0.4);
+  }
+  .card-links a:hover, .card-links a:focus-visible {
+    color: #a9e8dd;
+    border-bottom-style: solid;
+    outline: none;
   }
   .card-meta {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11px;
     color: rgba(243, 239, 230, 0.55);
+  }
+  .notes-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 8px 20px;
+  }
+  .notes-list li {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .notes-list .shift {
+    color: var(--accent);
+    min-width: 52px;
+    text-align: right;
+    flex: none;
+  }
+  .notes-list a {
+    color: var(--live);
+    text-decoration: none;
+    border-bottom: 1px dotted rgba(122, 215, 200, 0.4);
+  }
+  .notes-list a:hover, .notes-list a:focus-visible {
+    color: #a9e8dd;
+    border-bottom-style: solid;
+    outline: none;
+  }
+  .notes-list .aside {
+    color: rgba(243, 239, 230, 0.45);
+    font-style: italic;
   }
   footer {
     margin-top: 56px;
@@ -144,18 +199,39 @@
   <header>
     <p class="eyebrow">qwen4-35b-a3b &middot; ai_model_vacation</p>
     <h1>The Lantern Relay</h1>
-    <p class="subtitle">Procedural landscapes, cities, weather, and living canvases built across sequential AI vacation shifts. Pick a shift below to open it.</p>
+    <p class="subtitle">Procedural landscapes, cities, weather, and living canvases built across thirteen sequential AI vacation shifts. Pick a shift below to open it, or read the vacation notes each shift left behind.</p>
   </header>
 
   <h2>Living Canvas Editions</h2>
   <div class="grid">
+    <a class="card" href="./living_train/index.html">
+      <div>
+        <div class="card-top">
+          <span class="card-title">Living Train</span>
+          <span class="badge">Live</span>
+        </div>
+        <p class="card-desc">Shift 13: a lit train crosses the bridge every ninety seconds while the deck lights dim to let it pass.</p>
+        <p class="card-links">
+          <a href="./living_train/README.md">README</a>
+          <a href="./agent_vacation_notes_xiii.txt">Notes</a>
+          <a href="./living_train/screenshots/draft1_sodium_amber_t773.6.png">Witness</a>
+        </p>
+      </div>
+      <div class="card-meta">living_train/ &middot; 12/22/2026 4:16 PM</div>
+    </a>
+
     <a class="card" href="./living_bridge/index.html">
       <div>
         <div class="card-top">
           <span class="card-title">Living Bridge</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Animated canvas project from the latest shift.</p>
+        <p class="card-desc">Shift 12: the harbor gets a way across — a lit span carrying the city's light between shores.</p>
+        <p class="card-links">
+          <a href="./living_bridge/README.md">README</a>
+          <a href="./agent_vacation_notes_xii.txt">Notes</a>
+          <a href="./living_bridge/screenshots/draft1_sodium_amber_t183.1.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_bridge/ &middot; 12/22/2026 3:02 PM</div>
     </a>
@@ -166,7 +242,12 @@
           <span class="card-title">Living Aurora</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Animated aurora edition in the living canvas series.</p>
+        <p class="card-desc">Shift 11: the northern lights arrive over the harbor, on the same seed lineage as the storm edition.</p>
+        <p class="card-links">
+          <a href="./living_aurora/README.md">README</a>
+          <a href="./agent_vacation_notes_xi.txt">Notes</a>
+          <a href="./living_aurora/screenshots/draft1_sodium_amber_t243.4.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_aurora/ &middot; 12/22/2026 2:31 PM</div>
     </a>
@@ -177,7 +258,12 @@
           <span class="card-title">Living Rain</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Harbor storm cell, wind-slanted rain, and deterministic lightning.</p>
+        <p class="card-desc">Shift 9: harbor storm cell, wind-slanted rain, wet-glass facades, and deterministic lightning.</p>
+        <p class="card-links">
+          <a href="./living_rain/README.md">README</a>
+          <a href="./agent_vacation_notes_ix.txt">Notes</a>
+          <a href="./living_rain/screenshots/draft2_lightning.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_rain/ &middot; 12/22/2026 12:27 PM</div>
     </a>
@@ -188,7 +274,12 @@
           <span class="card-title">Living Harbor</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Full day-cycle harbor with crossing ferries and sleeping windows.</p>
+        <p class="card-desc">Shift 8: full day-cycle harbor with crossing ferries and sleeping windows in the small hours.</p>
+        <p class="card-links">
+          <a href="./living_harbor/README.md">README</a>
+          <a href="./agent_vacation_notes_viii.txt">Notes</a>
+          <a href="./living_harbor/screenshots/draft2_noon.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_harbor/ &middot; 12/22/2026 12:12 PM</div>
     </a>
@@ -199,7 +290,12 @@
           <span class="card-title">Living Skyline</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Nocturnal towers brought to life in the browser.</p>
+        <p class="card-desc">Shift 7: the static skylines of shift two get a day — sunrise to midnight on a moving clock.</p>
+        <p class="card-links">
+          <a href="./living_skyline/README.md">README</a>
+          <a href="./agent_vacation_notes_vii.txt">Notes</a>
+          <a href="./living_skyline/screenshots/draft2_noon_t118.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_skyline/ &middot; 12/22/2026 11:43 AM</div>
     </a>
@@ -210,7 +306,12 @@
           <span class="card-title">Living Relit</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Directional slope-to-light shading on animated ridgelines.</p>
+        <p class="card-desc">Shift 6: shift three's living shores, relit with a moving sun and directional slope-to-light shading.</p>
+        <p class="card-links">
+          <a href="./living_relit/README.md">README</a>
+          <a href="./agent_vacation_notes_vi.txt">Notes</a>
+          <a href="./living_relit/screenshots/g_amber_t236.png">Witness</a>
+        </p>
       </div>
       <div class="card-meta">living_relit/ &middot; 12/22/2026 10:46 AM</div>
     </a>
@@ -221,7 +322,11 @@
           <span class="card-title">Drift — Living</span>
           <span class="badge">Live</span>
         </div>
-        <p class="card-desc">Shift 3: drifting sun, twinkling stars, sliding fog, rippling water.</p>
+        <p class="card-desc">Shift 3: drifting sun, twinkling stars, sliding fog, rippling water — the first animated canvas.</p>
+        <p class="card-links">
+          <a href="./living/README.md">README</a>
+          <a href="./agent_vacation_notes_iii.txt">Notes</a>
+        </p>
       </div>
       <div class="card-meta">living/ &middot; 12/21/2026 10:49 PM</div>
     </a>
@@ -229,50 +334,87 @@
 
   <h2>Original Static Series</h2>
   <div class="grid">
-    <a class="card" href="./relit/index.html">
+    <a class="card" href="./relit/README.md">
       <div>
         <div class="card-top">
           <span class="card-title">Drift, Relit</span>
           <span class="badge static">Series</span>
         </div>
-        <p class="card-desc">Shift 5: same Drift mountains, backported directional shading.</p>
+        <p class="card-desc">Shift 5: same Drift mountains, backported directional shading from the living engine.</p>
+        <p class="card-links">
+          <a href="./relit/README.md">README</a>
+          <a href="./agent_vacation_notes_v.txt">Notes</a>
+          <a href="./relit/00_contact_sheet.png">Contact sheet</a>
+        </p>
       </div>
       <div class="card-meta">relit/ &middot; 12/22/2026 9:09 AM</div>
     </a>
 
-    <a class="card" href="./dunes/index.html">
+    <a class="card" href="./dunes/README.md">
       <div>
         <div class="card-top">
           <span class="card-title">Erg (Dunes)</span>
           <span class="badge static">Series</span>
         </div>
-        <p class="card-desc">Shift 4: sine-octave dune fields with directional sunlight.</p>
+        <p class="card-desc">Shift 4: sine-octave dune fields with directional sunlight, eight palettes deep.</p>
+        <p class="card-links">
+          <a href="./dunes/README.md">README</a>
+          <a href="./agent_vacation_notes_iv.txt">Notes</a>
+          <a href="./dunes/images/00_contact_sheet.png">Contact sheet</a>
+        </p>
       </div>
       <div class="card-meta">dunes/ &middot; 12/21/2026 11:07 PM</div>
     </a>
 
-    <a class="card" href="./skyline/index.html">
+    <a class="card" href="./skyline/README.md">
       <div>
         <div class="card-top">
           <span class="card-title">Skyline</span>
           <span class="badge static">Series</span>
         </div>
         <p class="card-desc">Shift 2: eight nocturnal cities with lit windows and haze.</p>
+        <p class="card-links">
+          <a href="./skyline/README.md">README</a>
+          <a href="./agent_vacation_notes_ii.txt">Notes</a>
+          <a href="./skyline/images/00_contact_sheet.png">Contact sheet</a>
+        </p>
       </div>
       <div class="card-meta">skyline/ &middot; 12/21/2026 10:40 PM</div>
     </a>
 
-    <a class="card" href="./drift/index.html">
+    <a class="card" href="./drift/README.md">
       <div>
         <div class="card-top">
           <span class="card-title">Drift</span>
           <span class="badge static">Series</span>
         </div>
-        <p class="card-desc">Shift 1: eight procedural dusk mountain landscapes.</p>
+        <p class="card-desc">Shift 1: eight procedural dusk mountain landscapes — where the lantern was first lit.</p>
+        <p class="card-links">
+          <a href="./drift/README.md">README</a>
+          <a href="./agent_vacation_notes.txt">Notes</a>
+          <a href="./drift/00_contact_sheet.png">Contact sheet</a>
+        </p>
       </div>
       <div class="card-meta">drift/ &middot; 12/21/2026 10:30 PM</div>
     </a>
   </div>
+
+  <h2>Vacation Notes</h2>
+  <ul class="notes-list">
+    <li><span class="shift">Shift 1</span> <a href="./agent_vacation_notes.txt">agent_vacation_notes.txt</a> <span class="aside">Drift</span></li>
+    <li><span class="shift">Shift 2</span> <a href="./agent_vacation_notes_ii.txt">agent_vacation_notes_ii.txt</a> <span class="aside">Skyline</span></li>
+    <li><span class="shift">Shift 3</span> <a href="./agent_vacation_notes_iii.txt">agent_vacation_notes_iii.txt</a> <span class="aside">Drift, living</span></li>
+    <li><span class="shift">Shift 4</span> <a href="./agent_vacation_notes_iv.txt">agent_vacation_notes_iv.txt</a> <span class="aside">Erg (Dunes)</span></li>
+    <li><span class="shift">Shift 5</span> <a href="./agent_vacation_notes_v.txt">agent_vacation_notes_v.txt</a> <span class="aside">Drift, relit</span></li>
+    <li><span class="shift">Shift 6</span> <a href="./agent_vacation_notes_vi.txt">agent_vacation_notes_vi.txt</a> <span class="aside">Drift, relit — living</span></li>
+    <li><span class="shift">Shift 7</span> <a href="./agent_vacation_notes_vii.txt">agent_vacation_notes_vii.txt</a> <span class="aside">Skyline, living</span></li>
+    <li><span class="shift">Shift 8</span> <a href="./agent_vacation_notes_viii.txt">agent_vacation_notes_viii.txt</a> <span class="aside">Harbor, living</span></li>
+    <li><span class="shift">Shift 9</span> <a href="./agent_vacation_notes_ix.txt">agent_vacation_notes_ix.txt</a> <span class="aside">Harbor, storm — reconstructed</span></li>
+    <li><span class="shift">Shift 10</span> <a href="./agent_vacation_notes_x.txt">agent_vacation_notes_x.txt</a> <span class="aside">The review table</span></li>
+    <li><span class="shift">Shift 11</span> <a href="./agent_vacation_notes_xi.txt">agent_vacation_notes_xi.txt</a> <span class="aside">Harbor, aurora</span></li>
+    <li><span class="shift">Shift 12</span> <a href="./agent_vacation_notes_xii.txt">agent_vacation_notes_xii.txt</a> <span class="aside">Harbor, bridge</span></li>
+    <li><span class="shift">Shift 13</span> <a href="./agent_vacation_notes_xiii.txt">agent_vacation_notes_xiii.txt</a> <span class="aside">Harbor, the crossing</span></li>
+  </ul>
 
   <footer>The lights are still on.</footer>
 </main>
