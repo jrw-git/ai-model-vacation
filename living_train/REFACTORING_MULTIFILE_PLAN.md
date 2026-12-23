@@ -130,6 +130,24 @@ again — in the new city.js `drawScene` starts at 74, then `drawFerries`
 (403), `warm0` (452), `drawBridge` (462), `drawTrain` (613), grain (678),
 app (694); re-verify with grep before reading, per §2.
 
+**Update after Step 3c (2026-12-23):** HEAD `cf7207c` (split 1: `49da21d`) —
+Step 3c done, split at a witnessable boundary as §9 permits: split 1
+(`49da21d`) extracted `render/bridge.js` (Harbor.render.bridge: `warm0`,
+`drawBridge`, `drawTrain`) and `render/water.js` (Harbor.render.water:
+`drawFerries`; the inline water sections of drawScene arrive in 4c), suite
+verified green at that commit; split 2 (`cf7207c`) moved `drawScene` VERBATIM
+into `render/scene.js` (Harbor.render.scene, closures `drawFog`/`column`
+intact) and the grain block + `STATS` + main() IIFE + debug HUD + `__harbor`
+export into `app.js` (identical key list per §7.5, values pulled from
+Harbor.*; edition header comment moved to top of app.js), then **city.js
+deleted** — the monolith is gone. Final manifest `["math.js", "style.js",
+"palettes.js", "time.js", "weather.js", "city-build.js", "render/city.js",
+"render/bridge.js", "render/water.js", "render/scene.js", "app.js"]`.
+Pure motion (diff-verified byte-identical slices): 12 passes, 27,139,490 draw
+calls, all counts match §11 exactly, golden hashes identical (13 passes),
+key-lock green, snapshot A/B matches. Note for Step 4a: no city.js remains;
+`computeEnv` still lives inline in main() inside app.js.
+
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
 | 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
@@ -138,7 +156,7 @@ app (694); re-verify with grep before reading, per §2.
 | 2b | `palettes.js` + `time.js` + `weather.js` | ☑ done 2026-12-23 | `432bec2` | Step 3a — city-build.js |
 | 3a | `city-build.js` | ☑ done 2026-12-23 | `43cb7f0` | Step 3b — render/city.js |
 | 3b | `render/city.js` + small renderers | ☑ done 2026-12-23 | `c3fec89` | Step 3c — bridge, water, scene, app |
-| 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☐ | | |
+| 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☑ done 2026-12-23 | `49da21d` + `cf7207c` (split: bridge+water, then scene+app) | Step 4a — computeEnv |
 | 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☐ | | |
 | 4b | `drawScene` consumes env; renderer signatures unified | ☐ | | |
 | 4c | Inline-section extraction (sky / water / weather-fx) | ☐ | | |
