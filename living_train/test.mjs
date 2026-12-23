@@ -7,7 +7,10 @@
  * mid-animation (including resize during a fade, named-hash navigation, and
  * the full 1–8 keyboard range), proves the resize debounce collapses a drag
  * burst to one rebuild and that a return to a known size hits the scene
- * cache, and locks the engine's determinism with a seeded op-stream snapshot.
+ * cache, locks the engine's determinism with a seeded op-stream snapshot, and
+ * covers the two deferred blind spots (PROJECT_NOTES §3): scene-cache
+ * eviction at the cap of 3 (with a byte-identical seeded replay) and the
+ * ?t= parsing edges (negatives, NaN, empty, huge, Infinity) end-to-end.
  *
  * Run: node test.mjs            — ordinary run (asserts golden.json if present)
  *      node test.mjs --golden  — record every pass's op hash to golden.json
@@ -80,6 +83,16 @@ const DRAW_BUDGETS = {
   "keyboard-1-to-8": 11_275_000,
   "snapshot-A": 678_000,
   "snapshot-B": 678_000,
+  "scene-cache-eviction": 655_000,
+  "scene-cache-eviction-replay": 655_000,
+  "t-edge-base0": 486_000,
+  "t-edge-neg": 486_000,
+  "t-edge-nan": 486_000,
+  "t-edge-empty": 486_000,
+  "t-edge-huge": 62_500,
+  "t-edge-cap": 62_500,
+  "t-edge-inf": 62_500,
+  "t-edge-sun": 260_000,
 };
 
 // A deterministic stand-in for Math.random, from the engine's own RNG lineage,
@@ -423,6 +436,129 @@ total += runPass("?t=120", "resize-during-fade", {
   assert.ok(a.opHash !== 0x811c9dc5, "the op stream was empty — recording is broken");
 }
 
+// Scene-cache eviction (the deferred blind spot from PROJECT_NOTES §3):
+// the resize-debounce pass only exercises two sizes, so the recency-ordered
+// cache (keyed "WxH", cap 3) never evicts there. This pass drives four sizes,
+// so eviction actually happens. The contract under test (app.js + PROJECT_NOTES
+// §1): STATS.resizes counts table swaps, STATS.builds counts real geometry
+// work (8 scenes per miss); a return to a retained size is a cache hit (no
+// new builds), a return to an evicted size rebuilds with fresh geometry.
+// The whole churn is then replayed seeded and recorded: the replay's op hash
+// must equal the first run's — the eviction/rebuild path is byte-reproducible,
+// i.e. a rebuilt scene draws exactly what a fresh build drew.
+{
+  const EV_SCRIPT = [
+    [10, "setw", 1000], [11, "resize"],   // B — miss
+    [40, "setw", 1050], [41, "resize"],   // C — miss
+    [70, "setw", 1100], [71, "resize"],   // D — miss; evicts A (1280, oldest)
+    [100, "setw", 1050], [101, "resize"], // C again — retained, cache hit
+    [130, "setw", 1280], [131, "resize"], // A again — evicted, rebuild
+    [160, "setw", 1050], [161, "resize"], // C again — still retained, hit
+    [190, "setw", 1000], [191, "resize"], // B again — evicted, rebuild
+  ];
+  const EV_CHECKS = new Map([
+    // startup: the synchronous first build
+    [5, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 1, "startup must build once");
+      assert.equal(sandbox.__harbor.stats.builds, 8, "startup builds 8 scenes");
+    }],
+    // each settle: one table swap, eight fresh scenes
+    [24, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 2);
+      assert.equal(sandbox.__harbor.stats.builds, 16);
+    }],
+    [54, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 3);
+      assert.equal(sandbox.__harbor.stats.builds, 24);
+    }],
+    // the fourth distinct size: still a fresh build, and the cache is now
+    // full — the startup size is the oldest entry and must have been evicted
+    [84, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 4, "the fourth size must swap the table");
+      assert.equal(sandbox.__harbor.stats.builds, 32, "the cache cap must not defer the build");
+    }],
+    // back to C: retained (B, C, D in cache) — a hit, no new geometry
+    [114, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 5, "a cache hit must still swap the table");
+      assert.equal(sandbox.__harbor.stats.builds, 32, "a retained size must come from the cache");
+    }],
+    // back to A: evicted at D's insert — a miss, fresh geometry
+    [144, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 6);
+      assert.equal(sandbox.__harbor.stats.builds, 40, "an evicted size must rebuild with fresh geometry");
+    }],
+    // back to C again: C survived (recency refreshed at frame 101's hit)
+    [174, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 7);
+      assert.equal(sandbox.__harbor.stats.builds, 40, "a retained size must still hit after an eviction");
+    }],
+    // back to B: evicted when A was re-inserted — a miss again
+    [204, ({ sandbox }) => {
+      assert.equal(sandbox.__harbor.stats.resizes, 8);
+      assert.equal(sandbox.__harbor.stats.builds, 48, "the second eviction must rebuild too");
+    }],
+  ]);
+  const evOpts = { frames: 240, seed: 909090, record: true, script: EV_SCRIPT, checks: EV_CHECKS };
+  const e1 = runPass("?t=60", "scene-cache-eviction", evOpts);
+  const e2 = runPass("?t=60", "scene-cache-eviction-replay", evOpts);
+  assert.equal(e1.opHash, e2.opHash,
+    "the cache churn (misses, evictions, rebuilds) must replay byte-identically — " +
+    "a rebuilt scene must draw exactly what a fresh build drew");
+  assert.ok(e1.opHash !== 0x811c9dc5, "the eviction pass recorded an empty op stream");
+  total += e1.drawCalls + e2.drawCalls;
+}
+
+// ?t= edge cases (the other deferred blind spot from PROJECT_NOTES §3):
+// app.js parses with clamp(parseFloat(params.get("t")) || 0, 0, 1e7). This
+// is NOT a pure-parsing concern — T0 offsets the render clock, so the parsed
+// value is observable end-to-end in the op stream. Negatives, NaN text, and
+// an empty value all clamp to 0 (midnight); a huge value and Infinity clamp
+// to 1e7. Each edge is recorded and compared against its canonical
+// equivalent; the cross inequalities keep the comparisons from passing
+// vacuously. The day-clock WRAP is tested at the unit level below instead:
+// end-to-end wrap equality is not testable, because the storm (160s) and
+// train (90s) clocks have periods that don't divide DAY_LEN (240s), and at
+// t ≈ 1500 float rounding breaks byte-equality even at their 1440s common
+// multiple (verified: 58 of 60 frames mismatch at the ulp level).
+{
+  const opts = { frames: 60, seed: 31337, record: true };
+  const base0 = runPass("?t=0", "t-edge-base0", opts);
+  const neg = runPass("?t=-30", "t-edge-neg", opts);
+  const nan = runPass("?t=abc", "t-edge-nan", opts);
+  const empty = runPass("?t=", "t-edge-empty", opts);
+  const huge = runPass("?t=1e9", "t-edge-huge", opts);
+  const cap = runPass("?t=1e7", "t-edge-cap", opts);
+  const inf = runPass("?t=Infinity", "t-edge-inf", opts);
+  const sun = runPass("?t=60", "t-edge-sun", opts);
+  total += base0.drawCalls + neg.drawCalls + nan.drawCalls + empty.drawCalls +
+    huge.drawCalls + cap.drawCalls + inf.drawCalls + sun.drawCalls;
+
+  // below zero and unparseable all land on 0 — midnight, byte for byte
+  assert.equal(neg.opHash, base0.opHash, "?t=-30 must clamp to 0 (midnight)");
+  assert.equal(nan.opHash, base0.opHash, "?t=abc must fall back to 0 (midnight)");
+  assert.equal(empty.opHash, base0.opHash, "?t= (empty) must fall back to 0 (midnight)");
+  // huge values and Infinity land on the 1e7 cap — byte for byte
+  assert.equal(cap.opHash, huge.opHash, "?t=1e7 must equal the clamped ?t=1e9");
+  assert.equal(inf.opHash, huge.opHash, "?t=Infinity must clamp to the 1e7 cap");
+  // non-vacuity: the canonical times must actually differ, or the equalities
+  // above would prove nothing
+  assert.notEqual(base0.opHash, huge.opHash, "t=0 and the 1e7 cap must render differently — the edge comparisons are vacuous otherwise");
+  assert.notEqual(base0.opHash, sun.opHash, "midnight and sunrise must render differently");
+  assert.notEqual(huge.opHash, sun.opHash, "the 1e7 cap and sunrise must render differently");
+
+  // The day-clock wrap, at the level where the arithmetic is exact: the day
+  // cycle is mod DAY_LEN, so t = 240 and t = 480 land on midnight exactly
+  // (240/240 and 480/240 are exact in binary floating point). This is the
+  // observable half of "huge t wraps through the cycle"; the end-to-end
+  // equivalence is out of reach for the float reasons named above.
+  const H = lastSandbox.__harbor;
+  const s = H.buildScene(0, 1280, 800);
+  const p0 = H.cyclePos(s, 0);
+  assert.deepStrictEqual(H.cyclePos(s, 240), p0, "the day clock must wrap at DAY_LEN");
+  assert.deepStrictEqual(H.cyclePos(s, 480), p0, "the day clock must wrap at 2·DAY_LEN");
+  assert.notDeepStrictEqual(H.cyclePos(s, 120), p0, "noon must differ from midnight — the wrap check is vacuous otherwise");
+}
+
 // Unit checks on the mechanics, through the test hook app.js exports.
 // The sandbox from the last pass still holds __harbor.
 {
@@ -731,4 +867,4 @@ if (GOLDEN) {
 }
 
 for (const line of passLog) console.log(`  ${line}`);
-console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls (all within budget), no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match${goldenData ? `; golden op hashes match (${Object.keys(goldenData).length} passes)` : ""}; all unit checks passed.`);
+console.log(`OK — 22 passes, ${total.toLocaleString()} draw calls (all within budget), no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; scene-cache eviction + ?t= edge cases hold${goldenData ? `; golden op hashes match (${Object.keys(goldenData).length} passes)` : ""}; all unit checks passed.`);
