@@ -22,8 +22,9 @@ import assert from "node:assert";
 // missing AND an extra tag in both directions; the manifest grows one
 // step at a time as Phase 3 extracts files (Step 2a: math.js, style.js;
 // Step 2b: palettes.js, time.js, weather.js; Step 3a: city-build.js;
-// Step 3b: render/city.js; Step 3c: render/bridge.js, render/water.js).
-const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city-build.js", "render/city.js", "render/bridge.js", "render/water.js", "city.js"];
+// Step 3b: render/city.js; Step 3c: render/bridge.js, render/water.js,
+// render/scene.js, app.js — city.js removed).
+const EXPECTED_MANIFEST = ["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city-build.js", "render/city.js", "render/bridge.js", "render/water.js", "render/scene.js", "app.js"];
 {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
@@ -421,7 +422,7 @@ total += runPass("?t=120", "resize-during-fade", {
   assert.ok(a.opHash !== 0x811c9dc5, "the op stream was empty — recording is broken");
 }
 
-// Unit checks on the mechanics, through the test hook city.js exports.
+// Unit checks on the mechanics, through the test hook app.js exports.
 // The sandbox from the last pass still holds __harbor.
 {
   const H = lastSandbox.__harbor;
