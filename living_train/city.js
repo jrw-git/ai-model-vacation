@@ -55,215 +55,17 @@
  */
 "use strict";
 
-// Temporary destructure header (REFACTORING_MULTIFILE_PLAN Step 2a): the
-// math helpers and style LUTs now live in math.js / style.js; these bindings
+// Temporary destructure header (REFACTORING_MULTIFILE_PLAN Steps 2a–2b): the
+// math helpers, style LUTs, palettes, clocks, and weather now live in
+// math.js / style.js / palettes.js / time.js / weather.js; these bindings
 // keep every call site below byte-identical. Removed in Step 4b when the
 // remainder becomes app.js / render/scene.js.
 const { mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3 } = Harbor.math;
 const { ALPHA_STEPS, alphaLUT, rgbaQ, WIN_AB, RAIN_AB, drawHalo } = Harbor.style;
-
-// ---------------------------------------------------------------- palettes
-// The Skyline table (shift two), re-cast for a city that lives through a
-// whole day. Each palette carries three sky states — night, dusk, day — plus
-// the city's own character: tower tones, a weighted window-colour table, the
-// light-pollution haze, and the night's star count.
-const PALETTES = [
-  { name: "midnight_blue",
-    night: [[4, 8, 22], [10, 20, 46], [22, 38, 74]],
-    dusk:  [[28, 22, 60], [110, 56, 88], [236, 138, 80]],
-    day:   [[86, 138, 198], [148, 188, 228], [216, 228, 234]],
-    sun: [255, 246, 216], moon: [226, 232, 242],
-    towerN: [9, 13, 26], towerL: [92, 106, 130],
-    win: [[[255, 214, 140], 5], [[255, 188, 110], 3], [[205, 222, 255], 2]],
-    haze: [255, 186, 110], stars: 220 },
-  { name: "sodium_amber",
-    night: [[10, 6, 14], [26, 16, 26], [48, 30, 34]],
-    dusk:  [[34, 20, 40], [120, 60, 60], [250, 160, 70]],
-    day:   [[120, 130, 150], [180, 180, 180], [222, 212, 192]],
-    sun: [255, 224, 150], moon: [235, 228, 210],
-    towerN: [14, 10, 14], towerL: [122, 106, 92],
-    win: [[[255, 178, 84], 7], [[255, 200, 120], 3], [[255, 150, 70], 2]],
-    haze: [255, 170, 80], stars: 40 },
-  { name: "neon_teal",
-    night: [[3, 10, 16], [8, 26, 34], [16, 48, 54]],
-    dusk:  [[20, 16, 44], [90, 40, 80], [240, 120, 110]],
-    day:   [[70, 130, 140], [140, 190, 190], [212, 230, 226]],
-    sun: [255, 240, 205], moon: [215, 235, 235],
-    towerN: [8, 14, 18], towerL: [84, 110, 112],
-    win: [[[120, 240, 230], 4], [[255, 120, 180], 3], [[220, 240, 250], 2]],
-    haze: [120, 220, 210], stars: 120 },
-  { name: "violet_smog",
-    night: [[12, 8, 26], [30, 18, 52], [58, 36, 84]],
-    dusk:  [[40, 20, 60], [130, 60, 110], [250, 150, 120]],
-    day:   [[110, 110, 160], [172, 162, 200], [226, 216, 230]],
-    sun: [255, 230, 180], moon: [228, 222, 240],
-    towerN: [13, 10, 22], towerL: [104, 96, 124],
-    win: [[[255, 170, 150], 4], [[255, 210, 130], 4], [[210, 170, 255], 2]],
-    haze: [230, 150, 160], stars: 90 },
-  { name: "emerald_night",
-    night: [[4, 12, 10], [10, 30, 26], [20, 52, 44]],
-    dusk:  [[24, 26, 40], [90, 80, 70], [240, 190, 120]],
-    day:   [[90, 140, 120], [152, 192, 172], [222, 236, 222]],
-    sun: [250, 246, 210], moon: [222, 238, 228],
-    towerN: [8, 16, 14], towerL: [88, 116, 100],
-    win: [[[210, 255, 220], 4], [[255, 230, 160], 3], [[160, 220, 200], 2]],
-    haze: [180, 230, 190], stars: 150 },
-  { name: "crimson_city",
-    night: [[14, 4, 10], [36, 10, 24], [70, 20, 36]],
-    dusk:  [[40, 10, 30], [150, 40, 50], [255, 140, 70]],
-    day:   [[130, 100, 110], [192, 152, 152], [236, 206, 190]],
-    sun: [255, 214, 140], moon: [240, 220, 214],
-    towerN: [16, 8, 12], towerL: [120, 92, 92],
-    win: [[[255, 190, 110], 5], [[255, 140, 90], 3], [[255, 220, 170], 2]],
-    haze: [255, 140, 90], stars: 60 },
-  { name: "slate_fog",
-    night: [[10, 12, 16], [24, 28, 34], [44, 50, 58]],
-    dusk:  [[30, 30, 40], [90, 80, 90], [222, 172, 130]],
-    day:   [[122, 132, 142], [172, 182, 192], [216, 221, 226]],
-    sun: [250, 240, 215], moon: [225, 228, 232],
-    towerN: [12, 14, 18], towerL: [102, 110, 120],
-    win: [[[255, 214, 150], 3], [[220, 226, 235], 2]],
-    haze: [200, 205, 210], stars: 30 },
-  { name: "deep_nocturne",
-    night: [[2, 4, 12], [6, 12, 30], [14, 24, 52]],
-    dusk:  [[20, 14, 40], [70, 40, 80], [200, 110, 90]],
-    day:   [[70, 100, 150], [132, 162, 202], [206, 220, 232]],
-    sun: [255, 244, 210], moon: [218, 226, 244],
-    towerN: [7, 10, 20], towerL: [84, 92, 120],
-    win: [[[255, 210, 140], 3], [[190, 210, 255], 3]],
-    haze: [150, 160, 220], stars: 420 },
-];
-
-// ---------------------------------------------------------------- the day
-// One full day lasts DAY_LEN seconds. Phase 0 is midnight, 0.25 sunrise-ish,
-// 0.5 noon, 0.75 sunset-ish. The sun's altitude is a cosine; its x sweeps
-// left-to-right while it is up; the moon runs the opposite half-cycle.
-const DAY_LEN = 240;
-
-function cyclePos(s, t) {
-  const phase = mod1(t / DAY_LEN);
-  const alt = -Math.cos(phase * Math.PI * 2);
-
-  const fx = (phase - 0.20) / 0.60;
-  const sun = {
-    x: s.W * (0.04 + 0.92 * fx),
-    y: s.horizon * 0.95 - alt * s.horizon * 0.80,
-    on: phase > 0.20 && phase < 0.80 && alt > -0.14,
-  };
-
-  const mphase = (phase + 0.5) % 1;
-  const malt = -Math.cos(mphase * Math.PI * 2);
-  const mfx = (mphase - 0.20) / 0.60;
-  const moon = {
-    x: s.W * (0.04 + 0.92 * mfx),
-    y: s.horizon * 0.95 - malt * s.horizon * 0.80,
-    on: mphase > 0.20 && mphase < 0.80 && malt > -0.10,
-  };
-
-  return { phase, alt, sun, moon };
-}
-
-// The small hours. Sleep rises from phase 0.075 (~1.8am) to full at 0.125
-// (3am), holds, and falls away by 0.215 — just before sunrise. Windows go
-// out along this curve; dawn therefore finds the city already waking.
-function sleepAt(phase) {
-  const rise = smooth(clamp((phase - 0.075) / 0.05, 0, 1));
-  const fall = 1 - smooth(clamp((phase - 0.17) / 0.045, 0, 1));
-  return rise * fall;
-}
-
-// The sky between night and day: two smoothstep blends — night→dusk as the
-// sun nears the horizon, dusk→day as it climbs.
-function skyAt(alt, p) {
-  const t1 = smooth(clamp((alt + 0.28) / 0.30, 0, 1));
-  const t2 = smooth(clamp((alt - 0.06) / 0.40, 0, 1));
-  return p.night.map((c, i) => mix(mix(c, p.dusk[i], t1), p.day[i], t2));
-}
-
-// ---------------------------------------------------------------- the weather
-// A storm cell sweeps left-to-right on its own clock, independent of the day.
-// Each scene carries an offset, so the eight cities are rained on at different
-// hours of the sweep; the geometry never changes, only the sky.
-const STORM_LEN = 160; // seconds per sweep
-
-function stormAt(t, offset) {
-  const ph = mod1(t / STORM_LEN + offset);
-  const d = Math.abs(ph - 0.5);
-  return {
-    ph,
-    cx: -0.2 + 1.4 * ph, // cell centre, in screen fractions
-    rainI: smooth(clamp(1 - d / 0.34, 0, 1)),
-  };
-}
-
-// The lightning's salt: the storm's offset stretched by 997, so the strike
-// schedule and the bolt's RNG agree on one number. One expression, three
-// consumers — the flash, the bolt, and the debug HUD.
-function stormSeed(s) { return s.stormOffset * 997; }
-
-// Lightning: a deterministic pseudo-random strike schedule. While the cell is
-// overhead, each 8-second slot either holds or fires (a hash of the slot), and
-// a strike is a double flicker — a hard flash, a softer echo — decaying in
-// well under a second. Same t, same strike, every time; a storm you can
-// regenerate is a storm you can come back to.
-function lightningAt(t, rainI, seed) {
-  if (rainI < 0.45) return 0;
-  const slot = Math.floor(t / 8);
-  const r = Math.abs(Math.sin(slot * 12.9898 + seed * 0.78233) * 43758.5453) % 1;
-  if (r < 0.5) return 0;
-  const local = t - slot * 8;
-  if (local > 1.1) return 0;
-  const f1 = Math.max(0, 1 - local * 7);                       // the hard flash
-  const f2 = 0.7 * Math.max(0, 1 - Math.abs(local - 0.26) * 9); // the echo
-  const f3 = 0.30 * Math.max(0, 1 - local / 1.1);              // cloud afterglow
-  return Math.min(1, f1 + f2 + f3) * smooth(clamp((rainI - 0.45) / 0.3, 0, 1));
-}
-
-// ---------------------------------------------------------------- the bridge
-// The catenary of the main cable at span parameter u (0 at the left tower,
-// 1 at the right): a parabola through the two tower tops with its lowest
-// point at midspan. Pure in (bridge, u) — the same discipline the storm's
-// lightning held to, because a cable you cannot
-// regenerate is a cable you cannot witness.
-function bridgeCableY(b, u) {
-  const mid = (b.topA + b.topB) / 2;
-  return lerp(b.topA, b.topB, u) + (b.cableMid - mid) * 4 * u * (1 - u);
-}
-
-// ---------------------------------------------------------------- the train
-// One track, one train, a ninety-second headway. The schedule is pure in t:
-// cycle n = floor(t/90 + offset), and within a cycle the train is on the
-// span for the first 62% of it while the span holds its breath for the rest.
-// Direction alternates with the cycle number — left-to-right, then
-// right-to-left, forever. Same t, same train: the bridge's discipline,
-// applied to a timetable.
-const TRAIN_LEN = 90;      // seconds per cycle
-const TRAIN_ACTIVE = 0.62; // fraction of a cycle the train is on the span
-
-function trainAt(t, offset) {
-  const u = t / TRAIN_LEN + offset;
-  const n = Math.floor(u);
-  const ph = u - n;
-  const active = ph < TRAIN_ACTIVE;
-  const dir = ((n % 2) + 2) % 2 === 0 ? 1 : -1;
-  return { active, n, ph, dir, p: active ? ph / TRAIN_ACTIVE : -1 };
-}
-
-// Where the train's centre sits, as a fraction of W, at path parameter p.
-// Pure fractions of the frame — the resolution lesson, once more.
-function trainCenterFrac(tr, lenFrac) {
-  const m = lenFrac + 0.05; // offscreen margins on both sides
-  return tr.dir === 1 ? lerp(-m, 1 + m, tr.p) : lerp(1 + m, -m, tr.p);
-}
-
-// The deck lights' politeness: lights under the train dim as it passes, the
-// way deck lights yield to what runs over them. Pure in its inputs, so the
-// test can prove the deck makes way without a single pixel.
-function deckLightDim(x, trCx, trHalf) {
-  if (trCx === null || trCx === undefined) return 1;
-  const infl = clamp(1 - Math.abs(x - trCx) / (trHalf + 34), 0, 1);
-  return 1 - 0.68 * smooth(infl);
-}
+const { PALETTES } = Harbor.palettes;
+const { DAY_LEN, cyclePos, sleepAt, skyAt, nightFactor, bridgeCableY,
+        TRAIN_LEN, TRAIN_ACTIVE, trainAt, trainCenterFrac, deckLightDim } = Harbor.time;
+const { STORM_LEN, stormAt, stormSeed, lightningAt } = Harbor.weather;
 
 // ---------------------------------------------------------------- scenes
 function buildScene(index, W, H) {
@@ -589,11 +391,6 @@ function renderLayer(layer, env) {
 // The palette's "shade" tower tone — kept as a function so renderLayer reads
 // cleanly even if a palette ever wants a per-layer tint.
 function front0(p) { return p.towerN; }
-
-// The night factor every light on the frame shares: lights run day and night,
-// but the night reads them. One expression, three consumers — the ferries,
-// the bridge, and the train must never disagree about how dark it is.
-function nightFactor(dayI) { return 0.30 + 0.70 * (1 - dayI); }
 
 // ---------------------------------------------------------------- renderer
 function drawScene(ctx, s, t, grainPattern) {
