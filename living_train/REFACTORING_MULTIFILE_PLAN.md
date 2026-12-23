@@ -117,6 +117,19 @@ golden hashes identical (13 passes), snapshot A/B matches. Note for Step 3b:
 (`renderLayer` 77, `front0` 143) and `drawScene` (146) start right after the
 destructure header; re-verify with grep before reading, per §2.
 
+**Update after Step 3b (2026-12-23):** HEAD `c3fec89` — `render/city.js`
+(Harbor.render.city: `renderLayer`, `front0`, `litAmount`, `drawLitWindows`,
+`drawBeacons`) extracted verbatim, signatures unchanged (unification is
+Step 4b); city.js 967 → 843 lines, temporary destructure header now also
+pulls those five from `Harbor.render.city` (removed in Step 4b); manifest
+now `["math.js", "style.js", "palettes.js", "time.js", "weather.js",
+"city-build.js", "render/city.js", "city.js"]`. Pure motion: 12 passes,
+27,139,490 draw calls, all counts match §11 exactly, golden hashes identical
+(13 passes), snapshot A/B matches. Note for Step 3c: §5's ranges are stale
+again — in the new city.js `drawScene` starts at 74, then `drawFerries`
+(403), `warm0` (452), `drawBridge` (462), `drawTrain` (613), grain (678),
+app (694); re-verify with grep before reading, per §2.
+
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
 | 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
@@ -124,7 +137,7 @@ destructure header; re-verify with grep before reading, per §2.
 | 2a | `math.js` + `style.js` | ☑ done 2026-12-23 | `9855c5a` | Step 2b done — see row below |
 | 2b | `palettes.js` + `time.js` + `weather.js` | ☑ done 2026-12-23 | `432bec2` | Step 3a — city-build.js |
 | 3a | `city-build.js` | ☑ done 2026-12-23 | `43cb7f0` | Step 3b — render/city.js |
-| 3b | `render/city.js` + small renderers | ☐ | | |
+| 3b | `render/city.js` + small renderers | ☑ done 2026-12-23 | `c3fec89` | Step 3c — bridge, water, scene, app |
 | 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☐ | | |
 | 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☐ | | |
 | 4b | `drawScene` consumes env; renderer signatures unified | ☐ | | |
