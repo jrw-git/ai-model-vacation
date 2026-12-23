@@ -9,13 +9,30 @@
  * burst to one rebuild and that a return to a known size hits the scene
  * cache, and locks the engine's determinism with a seeded op-stream snapshot.
  *
- * Run: node test.mjs
+ * Run: node test.mjs            — ordinary run (asserts golden.json if present)
+ *      node test.mjs --golden  — record every pass's op hash to golden.json
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert";
 
 const code = readFileSync(new URL("./city.js", import.meta.url), "utf8");
+
+// Golden op-hash witness (REFACTORING_MULTIFILE_PLAN §6.2): `--golden` records
+// every pass's FNV-1a op hash and writes golden.json; ordinary runs then
+// assert each recorded pass's hash against it, so a pure-motion refactor that
+// swaps arguments or misorders a mix() fails even when counts and snapshots
+// agree. golden.json holds only the labels to assert — trimming it to the
+// representative subset (§6.2 fallback) is a deliberate, recorded decision.
+// Re-cutting golden hashes is allowed only alongside an explicitly flagged
+// op change, never to make a red suite green.
+const GOLDEN = process.argv.includes("--golden");
+const goldenPath = new URL("./golden.json", import.meta.url);
+let goldenData = null;
+if (!GOLDEN) {
+  try { goldenData = JSON.parse(readFileSync(goldenPath, "utf8")); } catch { goldenData = null; }
+}
+const goldenHashes = {}; // label -> opHash, filled by runPass when recording
 
 let lastSandbox = null; // the most recent pass's VM sandbox, for unit checks
 
@@ -81,6 +98,10 @@ function runPass(search, label, opts = {}) {
     checks = null, // Map<frame, fn(api)> for mid-run assertions
   } = opts;
 
+  // Record when explicitly asked (snapshots), when capturing goldens, or
+  // when this pass's hash is asserted against golden.json.
+  const rec = record || GOLDEN || (goldenData !== null && label in goldenData);
+
   let drawCalls = 0;
   const offenders = [];
 
@@ -117,7 +138,7 @@ function runPass(search, label, opts = {}) {
         if (typeof color !== "string" || /NaN|Infinity|undefined/.test(color)) {
           offenders.push(`${label} colorStop:${color}`);
         }
-        if (record) noteOp(`stop(${stop},${color})`);
+        if (rec) noteOp(`stop(${stop},${color})`);
       },
     };
   }
@@ -134,27 +155,27 @@ function runPass(search, label, opts = {}) {
       lineWidth: 1,
       globalAlpha: 1,
       font: "",
-      fillRect(...a) { drawCalls++; checkNums("fillRect", a); if (record) noteOp(`fillRect(${a.join(",")}) ${_fill}`); },
+      fillRect(...a) { drawCalls++; checkNums("fillRect", a); if (rec) noteOp(`fillRect(${a.join(",")}) ${_fill}`); },
       clearRect(...a) { checkNums("clearRect", a); },
       beginPath() {},
       closePath() {},
       moveTo(...a) { checkNums("moveTo", a); },
       lineTo(...a) { checkNums("lineTo", a); },
       arc(...a) { checkNums("arc", a); },
-      fill() { drawCalls++; if (record) noteOp(`fill ${_fill}`); },
-      stroke() { drawCalls++; if (record) noteOp(`stroke ${_stroke} ${this.lineWidth}`); },
+      fill() { drawCalls++; if (rec) noteOp(`fill ${_fill}`); },
+      stroke() { drawCalls++; if (rec) noteOp(`stroke ${_stroke} ${this.lineWidth}`); },
       fillText(...a) { checkNums("fillText", a); },
       save() {},
       restore() {},
-      translate(...a) { checkNums("translate", a); if (record) noteOp(`translate(${a.join(",")})`); },
-      scale(...a) { checkNums("scale", a); if (record) noteOp(`scale(${a.join(",")})`); },
+      translate(...a) { checkNums("translate", a); if (rec) noteOp(`translate(${a.join(",")})`); },
+      scale(...a) { checkNums("scale", a); if (rec) noteOp(`scale(${a.join(",")})`); },
       drawImage(img, ...a) {
         if (!img) offenders.push(`${label} drawImage(null)`);
         checkNums("drawImage", a);
-        if (record && img) noteOp(`drawImage(${img.width}x${img.height},${a.join(",")}) ${this.globalAlpha}`);
+        if (rec && img) noteOp(`drawImage(${img.width}x${img.height},${a.join(",")}) ${this.globalAlpha}`);
       },
-      createLinearGradient(...a) { checkNums("createLinearGradient", a); if (record) noteOp(`linGrad(${a.join(",")})`); return makeGradient(); },
-      createRadialGradient(...a) { checkNums("createRadialGradient", a); if (record) noteOp(`radGrad(${a.join(",")})`); return makeGradient(); },
+      createLinearGradient(...a) { checkNums("createLinearGradient", a); if (rec) noteOp(`linGrad(${a.join(",")})`); return makeGradient(); },
+      createRadialGradient(...a) { checkNums("createRadialGradient", a); if (rec) noteOp(`radGrad(${a.join(",")})`); return makeGradient(); },
       createPattern() { return { pattern: true }; },
       createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; },
       putImageData() {},
@@ -255,6 +276,13 @@ function runPass(search, label, opts = {}) {
   assert.match(elements["scene-count"].textContent, /^\d{2} \/ 08$/);
   assert.match(elements["scene-name"].textContent, /^[a-z ]+$/);
   passLog.push(`${label}: ${drawCalls.toLocaleString()}`);
+  if (GOLDEN || (goldenData !== null && label in goldenData)) {
+    goldenHashes[label] = opHash;
+    if (goldenData !== null && label in goldenData) {
+      assert.equal(opHash, goldenData[label],
+        `${label}: golden op hash moved (${opHash} vs ${goldenData[label]}) — Phase 3 is pure motion; investigate, never re-cut to make a red suite green`);
+    }
+  }
   return { drawCalls, opHash };
 }
 
@@ -583,5 +611,10 @@ total += runPass("?t=120", "resize-during-fade", {
   }
 }
 
+if (GOLDEN) {
+  writeFileSync(goldenPath, JSON.stringify(goldenHashes, null, 2) + "\n");
+  console.log(`golden.json written — ${Object.keys(goldenHashes).length} pass hashes recorded`);
+}
+
 for (const line of passLog) console.log(`  ${line}`);
-console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls (all within budget), no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);
+console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls (all within budget), no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match${goldenData ? `; golden op hashes match (${Object.keys(goldenData).length} passes)` : ""}; all unit checks passed.`);

@@ -61,6 +61,8 @@ measured count, then verify the guard fires — starve one budget temporarily,
 confirm the named failure, restore. A budget that has never been proven to
 fire is a comment, not a guard. Never re-cut to make a red suite green.
 
+**Golden op hashes (Phase 3 witness, added 2026-12-23):** `living_train/golden.json` records a per-pass FNV-1a hash of the full op stream (fillRect args + fillStyle, gradient stops, transforms, drawImage geometry). `node test.mjs` asserts every recorded pass against it, so a pixel-changing refactor that leaves counts and snapshots untouched fails by name; `node test.mjs --golden` re-records — a deliberate act allowed only alongside an explicitly flagged op change, never to make a red suite green. Recording costs ~1.8× wall time (38s vs 22s, measured); the guard was verified firing. The witness ladder, strongest first: golden hashes (bytes) > per-pass counts (shape) > snapshot A/B (nondeterminism) > budgets (caps).
+
 **Style convention:** per-frame, per-item style assignments go through
 `rgbaQ` / `alphaLUT` (pre-built per-colour string tables, 1/512 opacity
 steps). One-shot styles — gradients, per-frame silhouettes — may use `rgb()`.
