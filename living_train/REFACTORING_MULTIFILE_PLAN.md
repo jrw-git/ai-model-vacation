@@ -1,36 +1,103 @@
 # REFACTORING_MULTIFILE_PLAN — Phase 3: the living_train module split
+## (multi-session edition — one step per session, context-budgeted)
 
-**Handoff document for a fresh session.** Written 2026-12-22 after a planning
-+ critical-review pass. Nothing here has been executed yet — this is the plan,
-reviewed and corrected, ready to run. Read this file top to bottom, then
-`PROJECT_NOTES.md` §1 (the guardrails/contract — the binding rules), then
-start at Step 0.
+**Handoff document for fresh sessions.** Written 2026-12-22 (planning +
+critical-review pass), restructured 2026-12-23 into a multi-step process
+because a single session's context is not enough to run Phase 3 in one go.
+Nothing has been executed yet — this is the plan, reviewed and corrected,
+ready to run.
+
+**How to use this file:** this is a *process*, not a read-once doc. Each
+session runs exactly one step (see §2 Session Protocol). The progress
+tracker (§3) is the map; your step's section in §9 is the work order. The
+settled design decisions (§7) must not be relitigated mid-execution.
 
 ---
 
-## 0. State at time of writing
+## 1. The goal, in one paragraph
 
-- Repo: `C:/BionicWorkspace/projects/ai_model_vacation`, branch `main`,
-  working tree **clean**, HEAD `5d788e3` (code identical to `82fbc84`).
-- `node test.mjs` in `living_train/` is **green**: 12 passes, 27,139,490 draw
-  calls, all within budget, ~20s. This is the precondition; re-verify at
-  Step 0 before anything moves.
-- Phases 0–2 and the Phase 4 perf pass are complete. Phase 3 (this plan) is
-  the open committed work.
-- `living_train/` currently holds: `city.js` (1,492 lines), `test.mjs`
-  (586 lines), `index.html` (56 lines, one `<script src="city.js">` at
-  line 55), `README.md`, `screenshots/`.
+`living_train/city.js` (1,492 lines) becomes a set of plain `<script>` files
+sharing one `globalThis.Harbor` namespace — no build step, no ES modules, no
+dependencies, still working from `file://`. The split is **pure motion**
+except for one deliberate semantic addition (`computeEnv`, Step 4), so every
+step's witness is: **golden op hashes byte-identical** (see §6). The suite
+(`node test.mjs`) is green after every step. Each step is one commit; each
+commit is one session.
 
-## 1. Hard constraints (from PROJECT_NOTES §1 — non-negotiable)
+---
+
+## 2. Session protocol (context discipline — read this every session)
+
+1. **One session = one step.** Do not start the next step in the same
+   session, even if context feels spare. The tracker exists so the next
+   session starts fresh with a full context window.
+2. **Session start:**
+   - Read this file: §2, §3 (tracker), §4 (constraints), your step's section
+     in §9, and §7 (design decisions) if your step touches them. Do **not**
+     read §10–11 unless your step's "Read" list says so.
+   - Read `PROJECT_NOTES.md` **§1 only** (the guardrails — the binding
+     contract). Do not read the whole file.
+   - Verify state: `git status` clean; `git log --oneline -3` matches the
+     tracker's expected HEAD (or is ahead of it only by tracker updates);
+     `cd living_train && node test.mjs` green (~20–25s). If the tracker and
+     git disagree, **trust git** and fix the tracker first.
+3. **During the step:** read only the line ranges your step's "Read" list
+   names — never the whole of `city.js`. Grep before you read. Moved lines
+   should be copied, not retyped from memory.
+4. **Session end (all four, in order):**
+   - Suite green **and** golden hashes identical (compare pass log against
+     the step-0 table — a count that moves in one pass but not its siblings
+     means a code path changed; the pass log tells you which).
+   - Commit with the message named in the step.
+   - Update the tracker row in §3 (status + commit hash) and commit that.
+   - **Stop.** Leave a one-line note in the tracker's "Next session" column.
+
+If a step turns out larger than one session: stop at a green commit, update
+the tracker with exactly what remains, and hand off. Never leave the tree
+mid-step uncommitted unless the suite is red *and* the red is understood —
+in that case, write down the failure mode in the tracker before stopping.
+
+---
+
+## 3. Progress tracker (update every session)
+
+**State at time of writing (2026-12-23):** branch `main`, working tree
+clean, HEAD `56ac164`. Code identical to `5d788e3` / `82fbc84` — commits
+`bdeedc2`, `044b4b6`, `56ac164` touched only this plan file. Suite verified
+green 2026-12-23: 12 passes, 27,139,490 draw calls, all within budget,
+counts match the witness table in §11 exactly. Phases 0–2 and the Phase 4
+perf pass are complete; Phase 3 (this plan) is the open committed work.
+`living_train/` holds: `city.js` (1,492 lines), `test.mjs` (586 lines),
+`index.html` (56 lines, one `<script src="city.js">` at line 55),
+`README.md`, `screenshots/`.
+
+| Step | Content (one line) | Status | Commit | Next session |
+|---|---|---|---|---|
+| 0 | Preconditions + `--golden` mode + capture `golden.json` | ☐ not started | | |
+| 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☐ | | |
+| 2a | `math.js` + `style.js` | ☐ | | |
+| 2b | `palettes.js` + `time.js` + `weather.js` | ☐ | | |
+| 3a | `city-build.js` | ☐ | | |
+| 3b | `render/city.js` + small renderers | ☐ | | |
+| 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☐ | | |
+| 4a | `computeEnv` as pure fn + unit tests (no behavior change) | ☐ | | |
+| 4b | `drawScene` consumes env; renderer signatures unified | ☐ | | |
+| 4c | Inline-section extraction (sky / water / weather-fx) | ☐ | | |
+| 4d | HUD dedup | ☐ | | |
+| 5 | Close-out (README, PROJECT_NOTES, wobble comment, diff review) | ☐ | | |
+
+---
+
+## 4. Hard constraints (from PROJECT_NOTES §1 — non-negotiable)
 
 - Must keep working from `file://` with no build step ⇒ plain `<script>`
   tags, **no ES modules** (CORS-blocked on `file://`), no dependencies.
 - `node test.mjs` green after every step; start only with the suite green
   immediately before.
 - Phase 3 is **not** a deliberate op change. Therefore every step's op stream
-  must be **byte-identical** (see §4, golden hashes). Draw-call counts must
-  not move either. Any movement = stop and investigate; never re-cut budgets
-  or golden hashes to make a red suite green.
+  must be **byte-identical** (§6, golden hashes). Draw-call counts must not
+  move either. Any movement = stop and investigate; never re-cut budgets or
+  golden hashes to make a red suite green.
 - Do not touch: `ALPHA_STEPS` (512), `WIN_AB` (64), `RAIN_AB` (24), the seed
   streams (`mulberry32(3000 + i·211)`, storm `7000 + i·97`, bridge
   `9200 + i·137`, train `9400 + i·139`, grain `9600`), draw order, or the
@@ -38,30 +105,38 @@ start at Step 0.
 - The per-pass log is the witness table: when a count moves, check `passLog`
   to see *which* pass moved before touching anything.
 
-## 2. Current structure of city.js (verified line ranges)
+---
+
+## 5. Current structure of city.js (line ranges re-verified 2026-12-23)
 
 | Block | Lines | Contents |
 |---|---|---|
-| Palettes | 63–129 | `PALETTES` (8 entries) |
-| Math/color helpers | 131–161 | `mulberry32`, `lerp`, `clamp`, `smooth`, `mod1`, `mix`, `rgb` |
-| Style LUTs | 163–189 | `ALPHA_STEPS`, `colorLUTs`, `alphaLUT`, `rgbaQ`, `WIN_AB`, `RAIN_AB` |
-| Clocks | 192–318 | `DAY_LEN`, `cyclePos`, `sleepAt`, `skyAt`; storm: `STORM_LEN`, `stormAt`, `stormSeed`, `lightningAt`; bridge: `bridgeCableY`; train: `TRAIN_LEN`, `TRAIN_ACTIVE`, `trainAt`, `trainCenterFrac`, `deckLightDim` |
-| Scene build | 320–582 | `buildScene`, `bezier3`, `ferryAt`, `buildLayer` |
-| Relit engine | 584–650 | `renderLayer(layer, env)`, `front0(p)` — paints a layer's offscreen canvas; **a renderer, not a builder** |
-| drawScene + drawHalo | 650–995 | the orchestrator (~325 lines) with inline sections (sky, stars, sun/moon, fog, layer loop + lightKey cache, sheen, light pollution, water, mirror reflections, window glints, columns, shimmer, rain glints, veil, rain buckets, lightning, grain, vignette) and closures `drawFog`, `column`; `nightFactor` at 655 |
-| Renderers | 999–1325 | `litAmount`, `drawLitWindows`, `drawFerries`, `warm0`, `drawBridge`, `drawTrain`, `drawBeacons` |
-| Grain + app | 1327–1489 | `makeGrainTile`, `STATS`, the `main()` IIFE (scene cache, debounce, keys, `?t=`, `?debug=1` HUD), `__harbor` export |
+| Palettes | 58–128 | `PALETTES` (8 entries) |
+| Math/color helpers | 130–153 | `mulberry32`, `lerp`, `clamp`, `smooth`, `mod1`, `mix`, `rgb` |
+| Style LUTs | 155–186 | `ALPHA_STEPS`, `colorLUTs`, `alphaLUT`, `rgbaQ`, `WIN_AB`, `RAIN_AB` |
+| Clocks | 188–317 | day: `DAY_LEN`, `cyclePos`, `sleepAt`, `skyAt` · weather: `STORM_LEN`, `stormAt`, `stormSeed`, `lightningAt` · bridge: `bridgeCableY` · train: `TRAIN_LEN`, `TRAIN_ACTIVE`, `trainAt`, `trainCenterFrac`, `deckLightDim` |
+| Scene build | 319–576 | `buildScene`, `bezier3` (461), `ferryAt` (468), `buildLayer` (482) |
+| Relit engine | 578–650 | `renderLayer` (584), `front0` (650) — paints a layer's offscreen canvas; **a renderer, not a builder** |
+| nightFactor + drawHalo | 655–668 | `nightFactor` (655), `drawHalo` (662) |
+| drawScene | 671–993 | the orchestrator with inline sections (sky, stars, sun/moon, fog, layer loop + lightKey cache, sheen, light pollution, water, mirror reflections, window glints, columns, shimmer, rain glints, veil, rain buckets, lightning, grain, vignette) and closures `drawFog`, `column` |
+| Renderers | 995–1324 | `litAmount` (999), `drawLitWindows` (1012), `drawFerries` (1042), `warm0` (1091), `drawBridge` (1101), `drawTrain` (1252), `drawBeacons` (1317) |
+| Grain + app | 1326–1492 | `makeGrainTile` (1327), `STATS` (1347), the `main()` IIFE (scene cache, debounce, keys, `?t=`, `?debug=1` HUD), `__harbor` export (1487) |
 
 Known duplication the split must kill: the debug HUD in `frame()`
 re-derives `stormAt`/`lightningAt`/`trainAt` that `drawScene` already
 computed; `drawTrain` recomputes `cx = trainCenterFrac(tr, …) * W` which is
 identical to `drawScene`'s `trCx`.
 
-## 3. Target layout and load order
+---
+
+## 6. Target layout, load order, and the witness strategy
+
+### 6.1 Target layout
 
 ```
 living_train/
   index.html          — N plain <script> tags, in dependency order (THE manifest)
+  golden.json         — pass label → golden op hash (captured at Step 0)
   test.mjs            — parses index.html for the file list; per-file vm runs
   README.md           — updated file map
   math.js             — mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3
@@ -73,13 +148,13 @@ living_train/
   weather.js          — STORM_LEN, stormAt, stormSeed, lightningAt
   city-build.js       — buildScene, buildLayer, ferryAt   (pure geometry/motion, no painting)
   render/
-    city.js           — renderLayer, front0, drawLitWindows, litAmount, drawBeacons,
+    city.js           — renderLayer, front0, litAmount, drawLitWindows, drawBeacons,
                         fog + layer loop + lightKey cache + sheen + light pollution
-                        (section fns arrive in Step 4)
-    sky.js            — sky gradient, stars, twilight glow, sun, moon   (Step 4)
+                        (sections arrive in Step 4c)
+    sky.js            — sky gradient, stars, twilight glow, sun, moon   (Step 4c)
     water.js          — water, mirror reflections, window glints, columns,
-                        shimmer, rain glints, drawFerries               (Step 4 for sections)
-    weather-fx.js     — veil, rain buckets, lightning flash + bolt      (Step 4)
+                        shimmer, rain glints, drawFerries               (sections: 4c)
+    weather-fx.js     — veil, rain buckets, lightning flash + bolt      (created 4c)
     bridge.js         — drawBridge, drawTrain, warm0
     scene.js          — computeEnv + drawScene orchestration + grain/vignette
   app.js              — makeGrainTile, STATS, main() IIFE, debug HUD, __harbor export
@@ -98,9 +173,9 @@ loudly at load (TypeError), never at first frame.
 - `style.js` is a new file (the handoff's list omitted the LUTs' home).
 - `nightFactor` lives in `time.js` (it is a light scalar; computeEnv folds it
   into `env.night`).
-- The wobble-reflection seam is **not unified** (see §5.6).
+- The wobble-reflection seam is **not unified** (see §7.6).
 
-## 4. Witness strategy — golden op hashes (the key correction)
+### 6.2 Witness strategy — golden op hashes (the key correction)
 
 The original plan relied on "draw-call counts identical + snapshot A/B
 matches." **That is insufficient:**
@@ -118,7 +193,7 @@ transforms, drawImage geometry — the bytes that matter) and returns
 `{ drawCalls, opHash }`. Recording is gated on `record: true`, currently only
 the two snapshot passes.
 
-Plan:
+Plan (executed at Step 0):
 1. Add a `--golden` CLI mode to `test.mjs`: enables `record` for all 12
    passes and writes `golden.json` (pass label → hash).
 2. Run it **once, before the split**, at the green commit. Capture the file.
@@ -138,9 +213,11 @@ stop" — the whole refactor gets one uniform, strong witness.
 per-pass draw-call counts (shape) > snapshot A/B (nondeterminism) > budgets
 (regression caps). Every step is judged against the top two.
 
-## 5. Design decisions (settled in review — do not relitigate mid-execution)
+---
 
-### 5.1 Namespace mechanics: `globalThis.Harbor` + IIFEs
+## 7. Design decisions (settled in review — do not relitigate mid-execution)
+
+### 7.1 Namespace mechanics: `globalThis.Harbor` + IIFEs
 
 ```js
 // math.js — the only file with a top-level statement:
@@ -168,7 +245,7 @@ Why this shape:
 - Load-order mistakes fail at load with a filename, not at first frame.
 - `"use strict"` per file, at the top.
 
-### 5.2 test.mjs: per-file vm execution, NOT concatenation
+### 7.2 test.mjs: per-file vm execution, NOT concatenation
 
 An earlier draft proposed concatenating all files into one string. **Wrong.**
 The vm lexical-sharing problem (Node's `vm` does not share top-level
@@ -179,12 +256,13 @@ pattern eliminates them. Therefore:
 - `test.mjs` parses `index.html`'s `<script src="...">` tags (one regex) as
   the **single source of truth** for the file list and order; asserts the
   list equals an expected constant (catches missing *and* extra tags).
-- Executes each file with `vm.runInContext(code, sandbox, { filename: name })`
+- Executes each file with `vm.runInNewContext(code, sandbox, { filename: name })`
   in manifest order — same execution model as separate script tags, and
-  per-file filenames in stack traces localize wiring errors.
+  per-file filenames in stack traces localize wiring errors. (Note: the
+  current code uses `runInNewContext`; keep that.)
 - The sandbox construction (fake DOM, seeded Math, timer queue) is unchanged.
 
-### 5.3 computeEnv — the only semantic change
+### 7.3 computeEnv — the only semantic change
 
 ```js
 computeEnv(s, t) → flat object:
@@ -208,7 +286,7 @@ computeEnv(s, t) → flat object:
   `debug-hud` pass proves it).
 - **Purity invariant (new):** `computeEnv` reads `s`, never writes. All scene
   mutation (`layer.canvas`, `layer.lightKey`, `s.rainBuckets`, bucket clears)
-  stays in renderers. Enforced by a unit test (§6).
+  stays in renderers. Enforced by a unit test (§8).
 - Fold in the two freebie dedups, both provably value-identical:
   `drawTrain` reads `env.trCx` instead of recomputing; the `tr.p = -1` /
   `trCx = null` sentinel stays **as-is** (the `hasTrain` flag is deferred
@@ -222,7 +300,7 @@ computeEnv(s, t) → flat object:
   functions). Optionally name the scalar `env.warmth` since it's free to
   choose; keep `layerEnv.warm` as-is (existing contract).
 
-### 5.4 Renderer signature unification (Step 4 only)
+### 7.4 Renderer signature unification (Step 4b only)
 
 | Function | Current | After |
 |---|---|---|
@@ -235,7 +313,7 @@ computeEnv(s, t) → flat object:
 | `drawScene` | `(ctx, s, t, grainPattern)` | `(ctx, s, env, grainPattern)` |
 
 Cautions:
-- **All signature changes happen in Step 4 only.** Motion steps are verbatim
+- **All signature changes happen in Step 4b only.** Motion steps are verbatim
   moves of already-separate functions. Mixing the two destroys the
   "diff = moved lines" witness.
 - `env.hor` must be the storm-mixed horizon color (it is, per current
@@ -243,12 +321,12 @@ Cautions:
   golden hashes catch and unit agreement tests don't (render-side).
 - The inline sections of `drawScene` (sky, water, rain, lightning, grain…)
   extract into `render/sky.js`, `render/water.js`, `render/weather-fx.js`
-  **in Step 4**, as env-taking functions — extracting them earlier would
+  **in Step 4c**, as env-taking functions — extracting them earlier would
   require inventing signatures, i.e. semantic edits disguised as motion.
   Closures `drawFog` and `column` may stay closures inside drawScene or
   become env-taking fns; either is fine, decide while moving.
 
-### 5.5 __harbor export surface (must survive with identical keys)
+### 7.5 __harbor export surface (must survive with identical keys)
 
 Current export list (tests consume these; the unit section at the end of
 `test.mjs` reads them via `lastSandbox.__harbor`):
@@ -258,9 +336,9 @@ stormAt, lightningAt, STORM_LEN, bridgeCableY, trainAt, trainCenterFrac,
 deckLightDim, TRAIN_LEN, TRAIN_ACTIVE, mod1, bezier3, stormSeed, stats`
 
 After the split: same keys, values pulled from `Harbor.*`. **Add** `computeEnv`
-(Step 4) — it is pure in `(scene, t)` and the perfect test hook.
+(Step 4a) — it is pure in `(scene, t)` and the perfect test hook.
 
-### 5.6 drawWobbleReflection seam — DO NOT unify in Phase 3
+### 7.6 drawWobbleReflection seam — DO NOT unify in Phase 3
 
 Verified: the four sites differ in geometry *and* sine law — ferry (2×6 + 2×5,
 ω=2.1, phase from `pos.x`+`f.offset`), deck lights (2×5 + 2×4, ω=1.7, phase
@@ -271,7 +349,9 @@ removed. **Decision: leave the four sites in place; add a comment block in
 `render/` documenting why they are deliberately not shared; revisit only if a
 fifth site appears.** This keeps Phase 3 pure motion.
 
-## 6. Test additions (landed in Steps 1, 4, 5)
+---
+
+## 8. Test additions (landed in Steps 1, 4a)
 
 1. **Step 1 — harness readiness:**
    - `index.html` parse → manifest; assert equals expected file list (both
@@ -279,11 +359,9 @@ fifth site appears.** This keeps Phase 3 pure motion.
    - Per-file vm execution (replaces single `city.js` run; no-op while the
      manifest is `["city.js"]`).
    - **`__harbor` key lock:** `Object.keys(lastSandbox.__harbor).sort()`
-     deep-equals the expected list (§5.5). Makes "exports survive the split"
+     deep-equals the expected list (§7.5). Makes "exports survive the split"
      mechanically enforced.
-2. **Step 4 — golden hashes:** `--golden` mode + `golden.json` assertions
-   (§4). Capture golden.json *before* Step 2 (Step 0).
-3. **Step 4/5 — computeEnv unit tests** (in the existing style of the
+2. **Step 4a — computeEnv unit tests** (in the existing style of the
    harness's unit section, via `__harbor.computeEnv`):
    - **Finitude:** every numeric env field finite, all 8 scenes × t samples
      (same pattern as the ferry/cable/train checks).
@@ -301,31 +379,183 @@ fifth site appears.** This keeps Phase 3 pure motion.
      in the test*, not the code — it passes even if computeEnv drifts. The
      agreement check closes that.
 
-## 7. Step plan
+---
+
+## 9. The step plan — work orders, one session each
 
 Each step ends with: suite green → compare pass log AND golden hashes against
-the step-0 table → commit. Per the guardrails, a count that moves in one pass
-but not its siblings means a code path changed — the pass log tells you which.
+the step-0 table → commit → update the tracker (§3) → stop.
 
-| Step | Content | Witness / exit criteria |
-|---|---|---|
-| **0. Precondition + golden capture** | Confirm suite green + clean tree (was true at `5d788e3`). Implement `--golden` mode in `test.mjs`; capture `golden.json` at the green commit. Record the golden-hash contract extension in PROJECT_NOTES §1. | Suite green; golden.json committed; counts match PROJECT_NOTES §3 table. |
-| **1. Harness readiness** | index.html-parse manifest + expected-list assertion; per-file vm execution; `__harbor` key-lock test. No engine code moves. | Suite green; counts AND golden hashes identical. |
-| **2. Scaffold + pure modules** | `globalThis.Harbor` bootstrap in `math.js`; extract `math.js`, `style.js`, `palettes.js`, `time.js`, `weather.js`. `city.js` shrinks, destructures from `Harbor.*` at top (temporary header, removed in Step 4 when it becomes app.js). index.html + manifest updated. | Counts + golden hashes identical; snapshot A/B still matches. |
-| **3. Motion split** | Extract `city-build.js` (buildScene, buildLayer, ferryAt), then render files — **only already-separate functions**: drawFerries, drawBridge, drawTrain, drawLitWindows, drawBeacons, renderLayer (+front0), drawHalo, litAmount, warm0, makeGrainTile. `drawScene` stays whole in `render/scene.js` with closures intact. `renderLayer` → `render/city.js` (NOT city-build). | Counts + golden hashes identical; per-file vm filenames localize any wiring error. Biggest motion — compare the full pass log, not just totals. |
-| **4. computeEnv** | The only semantic step: env object (§5.3), renderer signature unification (§5.4), inline-section extraction into render/sky.js, render/water.js, render/weather-fx.js, HUD dedup, trCx/drawTrain dedup, remove city.js's temporary destructure header, export `computeEnv` via `__harbor`, add the computeEnv unit tests (§6.3). | Golden hashes identical — **any movement = stop and investigate; never re-cut**. debug-hud pass proves HUD text equality. Unit tests green. |
-| **5. Close-out** | `__harbor` key audit (add computeEnv to the lock list); README file map; wobble-reflection comment in render/; PROJECT_NOTES §3 update (file map, commit lineage; witness table unchanged since counts didn't move); final full-suite run. | Final green; `git diff` review that Step 4's diff contains only intended changes. |
+### Step 0 — Precondition + golden capture
 
-Steps 2 could split into two commits (math+style, then palettes+time+weather)
-if it feels large; preference is one — all pure motion, same witness.
+- **Read:** `test.mjs` (the `runPass` function and the snapshot section);
+  `PROJECT_NOTES.md` §1.
+- **Do:** confirm suite green + clean tree. Implement `--golden` CLI mode in
+  `test.mjs` (record all 12 passes, write `golden.json`). Measure the
+  recording run's wall time; if it is more than ~3× the ~20s baseline, fall
+  back to the subset in §6.2 and record that decision in the tracker. Record
+  the golden-hash contract extension in `PROJECT_NOTES.md` §1.
+- **Witness:** suite green with assertions on; counts match the §11 table;
+  `golden.json` committed.
+- **Commit:** `living_train: phase 3 step 0 — golden op-hash capture (--golden mode)`.
 
-## 8. Risks and do-not-touch list
+### Step 1 — Harness readiness
+
+- **Read:** `test.mjs` (sandbox construction + the `vm.runInNewContext` call,
+  ~lines 200–260, and the unit section); `index.html`.
+- **Do:** index.html-parse manifest + expected-list assertion (both
+  directions); per-file vm execution in manifest order (no-op while the
+  manifest is `["city.js"]`); `__harbor` key-lock test (§8.1). **No engine
+  code moves.**
+- **Witness:** counts + golden hashes identical; snapshot A/B still matches.
+- **Commit:** `living_train: phase 3 step 1 — harness readiness (manifest, per-file vm, key lock)`.
+
+### Step 2a — math.js + style.js
+
+- **Read:** `city.js` lines 130–186 (helpers + LUTs), 461–466 (`bezier3`),
+  662–668 (`drawHalo`). §7.1.
+- **Do:** create `math.js` (the `globalThis.Harbor` bootstrap lives here —
+  it is the only file with a top-level statement — plus the `Harbor.math`
+  IIFE: `mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3`); create
+  `style.js` (`Harbor.style`: `ALPHA_STEPS, colorLUTs, alphaLUT, rgbaQ,
+  WIN_AB, RAIN_AB, drawHalo`). `city.js` shrinks and destructures from
+  `Harbor.*` at top (temporary header, removed in Step 4b when the remainder
+  becomes `app.js`/`render/scene.js`). `index.html` script tags + the
+  expected-manifest constant updated.
+- **Witness:** counts + golden hashes identical.
+- **Commit:** `living_train: phase 3 step 2a — extract math.js + style.js`.
+
+### Step 2b — palettes.js + time.js + weather.js
+
+- **Read:** `city.js` lines 58–128 (palettes), 188–317 (clocks), 655
+  (`nightFactor`), and the temporary header from 2a.
+- **Do:** extract `palettes.js` (`Harbor.palettes`), `time.js`
+  (`Harbor.time`: all day/train clocks + `bridgeCableY` + `nightFactor`),
+  `weather.js` (`Harbor.weather`: `STORM_LEN, stormAt, stormSeed,
+  lightningAt`). Update `index.html` + expected manifest.
+- **Witness:** counts + golden hashes identical; snapshot A/B still matches.
+- **Commit:** `living_train: phase 3 step 2b — extract palettes.js, time.js, weather.js`.
+
+### Step 3a — city-build.js
+
+- **Read:** `city.js` lines 319–576 (`buildScene`, `ferryAt`, `buildLayer`;
+  `bezier3` already moved in 2a).
+- **Do:** extract `city-build.js` (`Harbor.build`: `buildScene, buildLayer,
+  ferryAt`) — pure geometry/motion, no painting. Update manifest.
+- **Witness:** counts + golden hashes identical.
+- **Commit:** `living_train: phase 3 step 3a — extract city-build.js`.
+
+### Step 3b — render/city.js + small renderers
+
+- **Read:** `city.js` lines 578–650 (`renderLayer`, `front0`), 995–1040
+  (`litAmount`, `drawLitWindows`), 1317–1324 (`drawBeacons`).
+- **Do:** create `render/city.js` (`Harbor.render.city`: `renderLayer`,
+  `front0`, `litAmount`, `drawLitWindows`, `drawBeacons`). Verbatim moves —
+  these functions are already separate; signatures unchanged. Update
+  manifest.
+- **Witness:** counts + golden hashes identical; compare the **full pass
+  log**, not just totals.
+- **Commit:** `living_train: phase 3 step 3b — extract render/city.js`.
+
+### Step 3c — bridge, water (drawFerries), scene, app
+
+- **Read:** `city.js` lines 1042–1089 (`drawFerries`), 1091–1315 (`warm0`,
+  `drawBridge`, `drawTrain`), 671–993 (`drawScene` — moved verbatim,
+  closures intact), 1326–1492 (`makeGrainTile`, `STATS`, `main()`,
+  `__harbor`).
+- **Do:** create `render/bridge.js` (`warm0, drawBridge, drawTrain`);
+  `render/water.js` (`drawFerries` only for now — the inline water sections
+  arrive in 4c); `render/scene.js` (`drawScene` verbatim, closures `drawFog`
+  and `column` intact); `app.js` (`makeGrainTile`, `STATS`, the `main()`
+  IIFE, debug HUD, and the `__harbor` export — identical key list per §7.5,
+  values pulled from `Harbor.*`). Update `index.html` to the final manifest;
+  **delete `city.js`**. (`render/weather-fx.js` is created in 4c, not here.)
+- **Witness:** counts + golden hashes identical; `__harbor` key lock green.
+- **Commit:** `living_train: phase 3 step 3c — render/bridge.js, render/water.js, render/scene.js, app.js; city.js removed`.
+
+### Step 4a — computeEnv as a pure function + unit tests
+
+- **Read:** §7.3 and §7.5; `render/scene.js` (`drawScene` — catalog every
+  inline derivation computeEnv will precompute); `test.mjs` unit section.
+- **Do:** add `computeEnv(s, t)` to `render/scene.js` exactly per §7.3 —
+  `lightKey` expression moved verbatim, `nightFactor` folded into `env.night`,
+  `tr`/`trCx` computed once. Export it via `__harbor` and add it to the key
+  lock. Add the three unit tests (§8.2). **`drawScene` does not consume env
+  yet** — computeEnv is dead code except for tests, so this step is a zero-op
+  change by construction.
+- **Witness:** counts + golden hashes identical (they cannot move — nothing
+  in the render path changed); unit tests green.
+- **Commit:** `living_train: phase 3 step 4a — computeEnv + unit tests (no behavior change)`.
+
+### Step 4b — drawScene consumes env; signatures unified
+
+- **Read:** §7.3, §7.4; current `drawScene` and the five renderers' bodies.
+- **Do:** `drawScene(ctx, s, env, grainPattern)` — compute env once and
+  destructure into the existing local names so the body's diff stays minimal.
+  Unify the signatures per §7.4 (`drawLitWindows`, `drawFerries`, `drawBridge`,
+  `drawTrain`, `drawBeacons`). Fold in the `drawTrain` `trCx` dedup (reads
+  `env.trCx`). Remove any leftover temporary destructure headers. The
+  sentinel (`tr.p = -1` / `trCx = null`) stays as-is.
+- **Witness:** golden hashes identical — **any movement = stop and
+  investigate; never re-cut**. This is the highest-risk step; if context is
+  running low, stop here at a green commit even mid-unification, and note
+  exactly which signatures remain in the tracker.
+- **Commit:** `living_train: phase 3 step 4b — computeEnv wired in; renderer signatures unified`.
+
+### Step 4c — inline-section extraction
+
+- **Read:** `render/scene.js` (`drawScene` inline sections only).
+- **Do:** move the sky/stars/twilight/sun/moon block into `render/sky.js`;
+  the water/mirror-reflections/glints/columns/shimmer/rain-glints block into
+  `render/water.js`; the veil/rain-buckets/lightning block into the new
+  `render/weather-fx.js`. Each becomes an env-taking function. Closures
+  `drawFog`/`column` move with their consumer (or stay closures — either is
+  fine per §7.4).
+- **Witness:** counts + golden hashes identical; compare the full pass log.
+- **Commit:** `living_train: phase 3 step 4c — extract render/sky.js, render/water.js, render/weather-fx.js`.
+
+### Step 4d — HUD dedup
+
+- **Read:** `app.js` (the `frame()` debug-HUD section).
+- **Do:** the debug HUD calls `computeEnv(scenes[current], t)` instead of
+  re-deriving `stormAt`/`lightningAt`/`trainAt`. HUD `fillText` output must
+  be character-identical.
+- **Witness:** golden hashes identical; the `debug-hud` pass proves HUD text
+  equality.
+- **Commit:** `living_train: phase 3 step 4d — debug HUD consumes computeEnv`.
+
+### Step 5 — Close-out
+
+- **Read:** `git diff` across the whole Phase 3; `README.md`;
+  `PROJECT_NOTES.md` §3.
+- **Do:** `__harbor` key audit (computeEnv already in the lock list from 4a);
+  README file map; wobble-reflection comment block in `render/` (§7.6);
+  `PROJECT_NOTES.md` §3 update (file map, commit lineage; witness table
+  unchanged since counts didn't move); final full-suite run; review that
+  Step 4b's diff contains only intended changes.
+- **Witness:** final green; diff review clean.
+- **Commit:** `living_train: phase 3 step 5 — close-out (docs, wobble comment, notes update)`.
+
+**Optional, after Step 4's first green run** (the deferred blind-spot tests
+from PROJECT_NOTES §3 — nice to land while the code is fresh, but out of
+Phase 3's scope): scene-cache eviction (cap 3), `?t=` negatives/huge values
+end-to-end, drawBridge/drawTrain consuming `deckLightDim`/`trainAt`
+consistently.
+
+If any step feels too large for one session, split it at a commit boundary
+you can witness (e.g. 3c → bridge first, then scene+app; 4c → sky first,
+then water, then weather-fx) and record the split in the tracker. The rule
+is never: an uncommitted half-step across sessions.
+
+---
+
+## 10. Risks and do-not-touch list
 
 - **Duplicate identifiers / load order** — fail fast by design (SyntaxError at
   parse, TypeError at load); the manifest check in Step 1 closes the loop.
-- **vm vs browser semantics** — per-file vm execution with `globalThis.Harbor`
-  is the same execution model as separate script tags (§5.2). Do not
-  reintroduce top-level `let`/`const` in any file.
+- **vm vs browser semantics** — per-file vm execution with
+  `globalThis.Harbor` is the same execution model as separate script tags
+  (§7.2). Do not reintroduce top-level `let`/`const` in any file.
 - **Golden hashes are the primary witness.** Counts and snapshots are
   secondary. A green suite with a moved golden hash is a RED suite.
 - **Do not touch:** ALPHA_STEPS/WIN_AB/RAIN_AB, seed streams, draw order,
@@ -336,16 +566,16 @@ if it feels large; preference is one — all pure motion, same witness.
 - **Out of scope, deliberately deferred** (the "remaining polish" list in
   PROJECT_NOTES §3): `lightKey` `{sunBucket, altBucket}` cleanup; `hasTrain`
   flag replacing the `tr.p = -1`/`trCx = null` sentinel; test blind spots
-  (scene-cache eviction at cap 3, `?t=` negatives/huge values end-to-end,
-  drawBridge/drawTrain consuming deckLightDim/trainAt consistently). These
-  may interleave *after* Step 4 while the code is fresh — except the blind
-  -spot tests, which are nice to land right after Step 4's first green run.
+  (see §9's optional note). These may interleave *after* Step 4 while the
+  code is fresh.
 
-## 9. Quick reference — facts a fresh session will need
+---
+
+## 11. Quick reference — facts a fresh session will need
 
 - **Suite:** `cd living_train && node test.mjs` (~20s, ~25s with golden
   recording). 12 passes. Budgets in `DRAW_BUDGETS` (test.mjs), measured ×1.3.
-- **Per-pass witness counts (budget caps in parens), verified 2026-12-22:**
+- **Per-pass witness counts (budget caps in parens), verified 2026-12-23:**
   midnight 5,576,044 (7.25M) · small hours 1,738,336 (2.26M) · sunrise
   1,102,735 (1.435M) · noon 671,480 (875K) · sunset 4,214,390 (5.48M) ·
   debug-hud 517,718 (675K) · named-hash 1,772,859 (2.305M) · numeric-hash
@@ -356,9 +586,9 @@ if it feels large; preference is one — all pure motion, same witness.
   `{ drawCalls, opHash }`; `record: true` enables op recording; `seed` swaps
   in `seededMath` (the engine itself never calls Math.random — determinism
   was Phase 0's job); sandbox provides fake DOM (`document.getElementById`,
-  `createElement` → canvas), `window` (1280×800), `location`, `performance.now`
-  = sim time, rAF queue, real timer queue; `sandbox.globalThis = sandbox`.
-  Unit checks read `lastSandbox.__harbor`.
+  `createElement` → canvas), `window` (1280×800), `location`,
+  `performance.now` = sim time, rAF queue, real timer queue;
+  `sandbox.globalThis = sandbox`. Unit checks read `lastSandbox.__harbor`.
 - **lightKey:** `Math.round(sunX / 10) * 64 + Math.round(cp.alt * 24)`, cached
   per layer as `L.lightKey`; collision-free because bucket span (49) < 64;
   locked by an injectivity test in the unit section.
@@ -368,10 +598,11 @@ if it feels large; preference is one — all pure motion, same witness.
 - **Scene cache:** keyed `"WxH"`, recency-ordered, cap 3; `STATS.resizes`
   counts table swaps, `STATS.builds` counts real geometry work; the
   resize-debounce pass asserts mid-run values (1/8 → 2/16 → 3/16).
-- **Commit lineage (newest first):** `5d788e3` fold GUARDRAILS into
+- **Commit lineage (newest first):** `56ac164` revert "unsure" · `044b4b6`
+  "unsure" · `bdeedc2` plan file added · `5d788e3` fold GUARDRAILS into
   PROJECT_NOTES · `8003990` guardrails prototype · `82fbc84` phase 4 perf ·
   `39455a8` GUARDRAILS.md · `4aab640` phase 2 debounce+cache · `ceed6ea`
   phase 1 extractions · `560d684` determinism fixes · `255dbec` phase 1.
-  2 commits ahead of origin, unpushed — do not push unless asked.
+  Ahead of origin, unpushed — do not push unless asked.
 
 The lantern is lit. Pass it on.
