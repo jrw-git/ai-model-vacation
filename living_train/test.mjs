@@ -26,6 +26,26 @@ const PALETTE_NAMES = [
   "emerald_night", "crimson_city", "slate_fog", "deep_nocturne",
 ];
 
+// Draw-call budgets per pass: the measured witness count with ~30% headroom.
+// The counts are deterministic (pure in t), so these are tight by design — a
+// 10× regression cannot slip through, and a deliberate op-shape change must
+// re-cut them on purpose, never by slackening a pass.
+const DRAW_BUDGETS = {
+  midnight: 7_250_000,
+  "small hours": 2_260_000,
+  sunrise: 1_435_000,
+  noon: 875_000,
+  sunset: 5_480_000,
+  "debug-hud": 675_000,
+  "named-hash": 2_305_000,
+  "numeric-hash": 2_165_000,
+  "resize-during-fade": 610_000,
+  "resize-debounce": 965_000,
+  "keyboard-1-to-8": 11_275_000,
+  "snapshot-A": 678_000,
+  "snapshot-B": 678_000,
+};
+
 // A deterministic stand-in for Math.random, from the engine's own RNG lineage,
 // so a recorded pass can be replayed and compared op for op.
 function seededMath(seed) {
@@ -224,10 +244,23 @@ function runPass(search, label, opts = {}) {
 
   assert.equal(offenders.length, 0, `non-finite/NaN canvas values:\n${offenders.slice(0, 10).join("\n")}`);
   assert.ok(drawCalls > 10000, `${label}: expected plenty of draw calls, got ${drawCalls}`);
+  // Draw-call budget: the per-pass witness count with headroom. A perf
+  // regression that multiplies the frame's work fails here instead of hiding
+  // inside a total. Budgets live in DRAW_BUDGETS, keyed by pass label.
+  const maxDraw = DRAW_BUDGETS[label];
+  if (maxDraw !== undefined) {
+    assert.ok(drawCalls <= maxDraw,
+      `${label}: draw-call budget blown — ${drawCalls.toLocaleString()} > ${maxDraw.toLocaleString()}`);
+  }
   assert.match(elements["scene-count"].textContent, /^\d{2} \/ 08$/);
   assert.match(elements["scene-name"].textContent, /^[a-z ]+$/);
+  passLog.push(`${label}: ${drawCalls.toLocaleString()}`);
   return { drawCalls, opHash };
 }
+
+// Per-pass witness counts, printed at the end — the tuning table the budgets
+// below are cut from.
+const passLog = [];
 
 // Five hours of the cycle: midnight, the small hours (sleep at full),
 // sunrise, noon, sunset. The day is 240s, so ?t=0/30/60/120/180 land there.
@@ -550,4 +583,5 @@ total += runPass("?t=120", "resize-during-fade", {
   }
 }
 
-console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls, no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);
+for (const line of passLog) console.log(`  ${line}`);
+console.log(`OK — 12 passes, ${total.toLocaleString()} draw calls (all within budget), no NaN in coordinates or style strings, handlers survived (incl. resize-during-fade, resize debounce + scene cache, named hash, keys 1–8, debug HUD); seeded op-stream snapshots match; all unit checks passed.`);

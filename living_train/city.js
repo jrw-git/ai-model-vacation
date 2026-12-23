@@ -152,6 +152,39 @@ const mix = (c1, c2, t) => [
 const rgb = (c, a) =>
   a === undefined ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
+// ---------------------------------------------------------------- style LUTs
+// Canvas parses a style string on every assignment, and a night city hands it
+// thousands per frame — one freshly-built `rgba(...)` string per lit window,
+// per star, per drop. Every hot loop quantizes anyway, so each colour gets a
+// lazily-built table of pre-formatted rgba strings — one per 1/512 of
+// opacity — and the loops hand the canvas a string it already owns. The
+// quantization is under half a percent of opacity: the eye cannot see it, the
+// op stream can (deliberately, once).
+const ALPHA_STEPS = 512;
+const colorLUTs = new Map();
+function alphaLUT(c) {
+  const key = c[0] * 65536 + c[1] * 256 + c[2];
+  let lut = colorLUTs.get(key);
+  if (!lut) {
+    lut = new Array(ALPHA_STEPS + 1);
+    for (let i = 0; i <= ALPHA_STEPS; i++) {
+      lut[i] = `rgba(${c[0]},${c[1]},${c[2]},${(i / ALPHA_STEPS).toFixed(3)})`;
+    }
+    colorLUTs.set(key, lut);
+  }
+  return lut;
+}
+function rgbaQ(c, a) {
+  const q = a <= 0 ? 0 : a >= 1 ? ALPHA_STEPS : Math.round(a * ALPHA_STEPS);
+  return alphaLUT(c)[q];
+}
+
+// Batched-fill alpha buckets: facade windows and rain drops are gathered into
+// (colour, alpha-bucket) lists so one style assignment covers a whole bucket
+// instead of every item in it.
+const WIN_AB = 64;  // facade window alpha buckets
+const RAIN_AB = 24; // rain alpha buckets, per line-width
+
 // ---------------------------------------------------------------- the day
 // One full day lasts DAY_LEN seconds. Phase 0 is midnight, 0.25 sunrise-ish,
 // 0.5 noon, 0.75 sunset-ish. The sun's altitude is a cosine; its x sweeps
@@ -526,7 +559,20 @@ function buildLayer(rng, W, horizon, depth, p) {
     x += w + 2 + rng() * (12 - 7 * depth);
   }
 
-  return { depth, towers, windows, beacons, canvas: null, lightKey: null };
+  // Windows grouped by colour, each group carrying pre-allocated alpha
+  // buckets: drawLitWindows sets one style per bucket instead of one per
+  // window. Map insertion order is deterministic, so the grouping is too.
+  const byColor = new Map();
+  for (const wd of windows) {
+    let g = byColor.get(wd.c);
+    if (!g) {
+      g = { c: wd.c, ws: [], buckets: Array.from({ length: WIN_AB }, () => []) };
+      byColor.set(wd.c, g);
+    }
+    g.ws.push(wd);
+  }
+
+  return { depth, towers, windows, beacons, groups: [...byColor.values()], canvas: null, lightKey: null };
 }
 
 // ---------------------------------------------------------------- relit engine
@@ -662,7 +708,7 @@ function drawScene(ctx, s, t, grainPattern) {
       const fade = 1 - st.y / (horizon * 0.88);
       const a = Math.min(1, st.base * tw * (0.3 + 0.7 * fade) * starA * 1.35);
       if (a <= 0.02) continue;
-      ctx.fillStyle = `rgba(255,255,240,${a.toFixed(3)})`;
+      ctx.fillStyle = rgbaQ([255, 255, 240], a);
       ctx.fillRect(st.x, st.y, st.s, st.s);
     }
   }
@@ -803,7 +849,7 @@ function drawScene(ctx, s, t, grainPattern) {
         const ry = horizon + (horizon - wd.y) * 0.42;
         if (ry > H - 4) continue;
         const wob = Math.sin(t * 1.6 + wd.y * 0.2 + i) * 3;
-        ctx.fillStyle = rgb(wd.c, (0.16 * al).toFixed(3));
+        ctx.fillStyle = rgbaQ(wd.c, 0.16 * al);
         ctx.fillRect(wd.x + wob, ry, wd.w, 3);
       }
     }
@@ -819,7 +865,7 @@ function drawScene(ctx, s, t, grainPattern) {
       const width = s.sunR * (0.8 + depth * 2.2);
       const jitter = Math.sin(t * 1.8 + y * 0.18) * (4 + depth * 14);
       const flick = 0.5 + 0.5 * Math.sin(t * 2.3 + y * 0.4 + cx);
-      ctx.fillStyle = rgb(col, (strength * (1 - depth * 0.8) * (0.4 + 0.6 * flick)).toFixed(3));
+      ctx.fillStyle = rgbaQ(col, strength * (1 - depth * 0.8) * (0.4 + 0.6 * flick));
       ctx.fillRect(cx - width / 2 + jitter, y, width, 3.5);
     }
   };
@@ -829,7 +875,7 @@ function drawScene(ctx, s, t, grainPattern) {
   // --- shimmer streaks
   for (const sh of s.shimmer) {
     const a = 0.05 + 0.10 * Math.max(0, Math.sin(t * sh.speed + sh.phase));
-    ctx.fillStyle = `rgba(255,255,250,${a.toFixed(3)})`;
+    ctx.fillStyle = rgbaQ([255, 255, 250], a);
     const dx = Math.sin(t * 0.3 + sh.phase) * 6;
     ctx.fillRect(sh.x + dx, sh.y, sh.len, 1);
   }
@@ -841,7 +887,7 @@ function drawScene(ctx, s, t, grainPattern) {
       const a = 0.18 * rainI * fl * fl;
       if (a < 0.012) continue;
       const wob = Math.sin(t * 2.2 + g.phase) * 2;
-      ctx.fillStyle = rgb([214, 226, 244], a.toFixed(3));
+      ctx.fillStyle = rgbaQ([214, 226, 244], a);
       ctx.fillRect(g.x + wob, g.y, g.w, 1);
     }
   }
@@ -857,17 +903,30 @@ function drawScene(ctx, s, t, grainPattern) {
   }
 
   // --- the rain itself: streaks on the "camera", slanted by the wind,
-  // nearer drops longer, faster, brighter, and thick enough to see
+  // nearer drops longer, faster, brighter, and thick enough to see.
+  // Batched into one path per (line-width, alpha bucket): the storm's 420
+  // drops cost a few dozen strokes instead of 420, each stroke wearing one
+  // pre-built style instead of one freshly-built string.
   if (rainI > 0.02) {
+    const buckets = s.rainBuckets ?? (s.rainBuckets = Array.from({ length: RAIN_AB * 2 }, () => []));
+    for (const b of buckets) b.length = 0;
     for (const d of s.drops) {
-      const y = ((d.y + t * d.speed) % (H + 40)) - 20;
-      const x = ((d.x + t * d.speed * d.slant) % (W + 60)) - 30;
       const a = (0.13 + 0.32 * d.depth) * rainI;
-      ctx.strokeStyle = `rgba(198,212,234,${a.toFixed(3)})`;
-      ctx.lineWidth = d.depth > 0.72 ? 2 : 1;
+      const bi = Math.min(RAIN_AB - 1, Math.floor((a / 0.45) * RAIN_AB));
+      buckets[(d.depth > 0.72 ? RAIN_AB : 0) + bi].push(d);
+    }
+    for (let bi = 0; bi < buckets.length; bi++) {
+      const list = buckets[bi];
+      if (list.length === 0) continue;
+      ctx.strokeStyle = rgbaQ([198, 212, 234], (((bi % RAIN_AB) + 0.5) / RAIN_AB) * 0.45);
+      ctx.lineWidth = bi < RAIN_AB ? 1 : 2;
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - d.len * d.slant, y - d.len);
+      for (const d of list) {
+        const y = ((d.y + t * d.speed) % (H + 40)) - 20;
+        const x = ((d.x + t * d.speed * d.slant) % (W + 60)) - 30;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - d.len * d.slant, y - d.len);
+      }
       ctx.stroke();
     }
   }
@@ -952,11 +1011,26 @@ function litAmount(wd, darkness, sleep, t) {
 // Lit windows: painted per-frame over the cached facades.
 function drawLitWindows(ctx, L, darkness, sleep, t) {
   if (darkness <= 0.02) return;
-  for (const wd of L.windows) {
-    const al = litAmount(wd, darkness, sleep, t);
-    if (al <= 0.03) continue;
-    ctx.fillStyle = rgb(wd.c, al.toFixed(3));
-    ctx.fillRect(wd.x, wd.y, wd.w, wd.h);
+  // Gather into per-colour, per-alpha-bucket lists — the style is then set
+  // once per bucket instead of once per window. Windows within a layer never
+  // overlap, so bucket order is pixel-identical to window order; the only
+  // delta is the alpha quantization, under 1/128 of opacity.
+  for (const g of L.groups) {
+    for (let bi = 0; bi < WIN_AB; bi++) g.buckets[bi].length = 0;
+    for (const wd of g.ws) {
+      const al = litAmount(wd, darkness, sleep, t);
+      if (al <= 0.03) continue;
+      g.buckets[Math.min(WIN_AB - 1, Math.floor(al * WIN_AB))].push(wd);
+    }
+  }
+  for (const g of L.groups) {
+    const lut = alphaLUT(g.c);
+    for (let bi = 0; bi < WIN_AB; bi++) {
+      const list = g.buckets[bi];
+      if (list.length === 0) continue;
+      ctx.fillStyle = lut[Math.round(((bi + 0.5) / WIN_AB) * ALPHA_STEPS)];
+      for (const wd of list) ctx.fillRect(wd.x, wd.y, wd.w, wd.h);
+    }
   }
 }
 
@@ -989,25 +1063,25 @@ function drawFerries(ctx, s, t, dayI) {
       const age = k / 15;
       const a = 0.22 * night * Math.pow(1 - age, 1.6);
       const w = age < 0.35 ? 3 : 2; // the near wake is broad foam, the far wake narrows
-      ctx.fillStyle = rgb(col, a.toFixed(3));
+      ctx.fillStyle = rgbaQ(col, a);
       ctx.fillRect(wx - hsign * w * 0.5, wy + 1.5, w, 1);
     }
 
     // the boat itself: halo, hull light with a hot core, and a bow light
     drawHalo(ctx, pos.x, pos.y, 14, col, 0.30 * night);
-    ctx.fillStyle = rgb(col, (0.60 + 0.40 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ(col, 0.60 + 0.40 * night);
     ctx.fillRect(pos.x - 2, pos.y - 1, 4, 2);
-    ctx.fillStyle = rgb([255, 255, 240], (0.35 + 0.35 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ([255, 255, 240], 0.35 + 0.35 * night);
     ctx.fillRect(pos.x - 1, pos.y - 1, 2, 1); // the hot core of the cabin light
-    ctx.fillStyle = rgb(col, (0.30 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ(col, 0.30 * night);
     ctx.fillRect(pos.x + hsign * 5, pos.y, 1, 1); // bow light, leaning ahead
 
     // reflection: two wobbling segments, the lower one out of phase, so the
     // glimmer breaks up the way light does on moving water
     const wob = Math.sin(t * 2.1 + pos.x * 0.13 + f.offset * 9) * 2;
-    ctx.fillStyle = rgb(col, (0.22 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ(col, 0.22 * night);
     ctx.fillRect(pos.x - 1 + wob, pos.y + 2, 2, 6);
-    ctx.fillStyle = rgb(col, (0.12 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ(col, 0.12 * night);
     ctx.fillRect(pos.x - 1 - wob, pos.y + 8, 2, 5);
   }
 }
@@ -1041,7 +1115,7 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
     ctx.fillStyle = rgb(silDark);
     ctx.fillRect(tx - pierW / 2, b.deckY + 6, pierW, pierH);
     // a faint waterline glow where the pier meets the harbor
-    ctx.fillStyle = rgb(mix(p.haze, [255, 255, 255], 0.4), (0.16 * night).toFixed(3));
+    ctx.fillStyle = rgbaQ(mix(p.haze, [255, 255, 255], 0.4), 0.16 * night);
     ctx.fillRect(tx - pierW / 2 - 3, b.deckY + 6 + pierH - 2, pierW + 6, 2);
   }
 
@@ -1109,10 +1183,10 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
     if (flood > 0.05) {
       for (const fy of [0.18, 0.52]) {
         const y = top + (b.deckY - top) * fy - 1;
-        ctx.fillStyle = rgb(warm0(p), (0.18 * flood).toFixed(3));
+        ctx.fillStyle = rgbaQ(warm0(p), 0.18 * flood);
         ctx.fillRect(tx - braceW / 2 - 2, y - 1, 6, 4);
         ctx.fillRect(tx + braceW / 2 - 4, y - 1, 6, 4);
-        ctx.fillStyle = rgb(warm0(p), flood.toFixed(3));
+        ctx.fillStyle = rgbaQ(warm0(p), flood);
         ctx.fillRect(tx - braceW / 2, y, 2, 2);
         ctx.fillRect(tx + braceW / 2 - 2, y, 2, 2);
       }
@@ -1123,7 +1197,7 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
     const on = Math.sin(t * 1.5 + ph) > 0.35;
     const ba = (on ? 0.9 : 0.12) * (0.5 + 0.5 * (1 - dayI));
     if (on) drawHalo(ctx, tx, top - 3, 16, [255, 70, 55], 0.5 * ba);
-    ctx.fillStyle = `rgba(255,64,52,${ba.toFixed(3)})`;
+    ctx.fillStyle = rgbaQ([255, 64, 52], ba);
     ctx.fillRect(tx - 1.5, top - 4.5, 3, 3);
 
     // the beacon's share of the harbor: a red wobbling reflection
@@ -1132,7 +1206,7 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
         const ry = b.deckY + 10 + k * 9;
         if (ry > s.H - 4) break;
         const wob = Math.sin(t * 1.9 + k * 1.3 + ph) * (2 + k);
-        ctx.fillStyle = `rgba(255,64,52,${(0.14 * night * (1 - k * 0.28)).toFixed(3)})`;
+        ctx.fillStyle = rgbaQ([255, 64, 52], 0.14 * night * (1 - k * 0.28));
         ctx.fillRect(tx - 1 + wob, ry, 2, 5);
       }
     }
@@ -1155,16 +1229,16 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
     const a = (0.40 + 0.55 * night) * travel * dim;
     // the eighth shift's lesson, applied to architecture: a light is only a
     // light if it has a core, a halo, and company
-    ctx.fillStyle = rgb(warm, (0.16 * a).toFixed(3));
+    ctx.fillStyle = rgbaQ(warm, 0.16 * a);
     ctx.fillRect(x - 3, b.deckY - 3, 6, 4);
-    ctx.fillStyle = rgb(warm, a.toFixed(3));
+    ctx.fillStyle = rgbaQ(warm, a);
     ctx.fillRect(x - 1, b.deckY - 2, 2, 2);
     // and the harbor's share: a two-segment wobbling reflection, the ferries'
     // own language, spoken by fixed lights — dimmed with the light above it
     const wob = Math.sin(t * 1.7 + x * 0.11) * 2;
-    ctx.fillStyle = rgb(warm, (0.14 * night * travel * dim).toFixed(3));
+    ctx.fillStyle = rgbaQ(warm, 0.14 * night * travel * dim);
     ctx.fillRect(x - 1 + wob, b.deckY + 5, 2, 5);
-    ctx.fillStyle = rgb(warm, (0.08 * night * travel * dim).toFixed(3));
+    ctx.fillStyle = rgbaQ(warm, 0.08 * night * travel * dim);
     ctx.fillRect(x - 1 - wob, b.deckY + 12, 2, 4);
   }
 }
@@ -1209,18 +1283,18 @@ function drawTrain(ctx, s, t, dayI, tr) {
     if (x > cx + len / 2 - 9) break;
     const breath = 0.75 + 0.25 * Math.sin(t * 2.2 + k * 1.7);
     const a = (0.35 + 0.55 * night) * breath;
-    ctx.fillStyle = rgb(warm, a.toFixed(3));
+    ctx.fillStyle = rgbaQ(warm, a);
     ctx.fillRect(x, winY, winW, winH);
   }
 
   // the head: a white-hot light with a halo, leaning into the run — the
   // eighth shift's lesson again: a light is only a light with core and company
   drawHalo(ctx, headX, midY, 18, [255, 250, 230], 0.40 * night);
-  ctx.fillStyle = `rgba(255,252,240,${(0.50 + 0.50 * night).toFixed(3)})`;
+  ctx.fillStyle = rgbaQ([255, 252, 240], 0.50 + 0.50 * night);
   ctx.fillRect(headX - 1.5, midY - 1.5, 3, 3);
 
   // the tail: red, dimmer, behind the run — railways keep their colors
-  ctx.fillStyle = `rgba(255,64,52,${(0.35 + 0.40 * night).toFixed(3)})`;
+  ctx.fillStyle = rgbaQ([255, 64, 52], 0.35 + 0.40 * night);
   ctx.fillRect(tailX - 1, midY - 1, 2, 2);
 
   // the harbor's share: a moving smear under the girder — the train's own
@@ -1231,9 +1305,9 @@ function drawTrain(ctx, s, t, dayI, tr) {
       const wob = Math.sin(t * 2.4 + x * 0.09) * 2.5;
       const a = 0.10 * night * (0.6 + 0.4 * Math.sin(t * 1.8 + x * 0.13));
       if (a <= 0.01) continue;
-      ctx.fillStyle = rgb(warm, a.toFixed(3));
+      ctx.fillStyle = rgbaQ(warm, a);
       ctx.fillRect(x + wob, b.deckY + 6, 3, 5);
-      ctx.fillStyle = rgb(warm, (a * 0.55).toFixed(3));
+      ctx.fillStyle = rgbaQ(warm, a * 0.55);
       ctx.fillRect(x - wob, b.deckY + 13, 2, 4);
     }
   }
@@ -1244,7 +1318,7 @@ function drawBeacons(ctx, L, t, dayI) {
   for (const b of L.beacons) {
     const on = Math.sin(t * 1.9 + b.ph) > 0.55;
     const a = (on ? 0.85 : 0.10) * (0.55 + 0.45 * (1 - dayI));
-    ctx.fillStyle = rgb([255, 64, 52], a.toFixed(3));
+    ctx.fillStyle = rgbaQ([255, 64, 52], a);
     ctx.fillRect(b.x - 1, b.y - 1, 3, 3);
   }
 }

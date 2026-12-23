@@ -198,6 +198,34 @@ two new ones):
     exist fails silently (exit 0, no file). Create the destination folder
     first, or the capture vanishes without a word.
 
+## The perf pass
+
+The night city used to hand the canvas thousands of freshly-built style
+strings per frame — one `rgba(...)` per lit window, per star, per rain drop —
+and the storm stroked its 420 drops one path at a time. Three changes, and no
+pixel moved on purpose:
+
+- **Style LUTs.** Every hot loop quantizes alpha anyway, so each colour now
+  owns a lazily-built table of pre-formatted `rgba` strings — one per 1/512
+  of opacity (`alphaLUT` / `rgbaQ`) — and the loops hand the canvas a string
+  it already owns. The quantization is under half a percent of opacity: the
+  eye cannot see it, the op stream can (deliberately, once).
+- **Batched facade fills.** `drawLitWindows` gathers windows into
+  per-colour, per-alpha-bucket lists — 64 buckets, grouped at build time — so
+  the style is set once per bucket instead of once per window. Windows within
+  a layer never overlap, so bucket order is pixel-identical to window order.
+- **Batched rain.** One path per (line-width, alpha bucket) — 24 alpha
+  buckets per width — instead of one path per drop. This is the one deliberate
+  op-shape change of the pass: the storm's strokes dropped from 420 per frame
+  to a few dozen, and the witness total moved from 29,038,273 to 27,139,490
+  draw calls.
+
+And because a count that can drift is not a witness: `test.mjs` now holds a
+per-pass draw-call budget (`DRAW_BUDGETS`, the measured counts with ~30%
+headroom) and prints the per-pass log. A regression that multiplies the
+frame's work fails the suite by name; a deliberate op-shape change re-cuts
+the budgets on purpose, never by slackening a pass.
+
 ## The menu for the fourteenth
 
 The city has a day, a night, sleepers, ferries, weather, a way across, and
