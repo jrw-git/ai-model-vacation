@@ -55,6 +55,13 @@
  */
 "use strict";
 
+// Temporary destructure header (REFACTORING_MULTIFILE_PLAN Step 2a): the
+// math helpers and style LUTs now live in math.js / style.js; these bindings
+// keep every call site below byte-identical. Removed in Step 4b when the
+// remainder becomes app.js / render/scene.js.
+const { mulberry32, lerp, clamp, smooth, mod1, mix, rgb, bezier3 } = Harbor.math;
+const { ALPHA_STEPS, alphaLUT, rgbaQ, WIN_AB, RAIN_AB, drawHalo } = Harbor.style;
+
 // ---------------------------------------------------------------- palettes
 // The Skyline table (shift two), re-cast for a city that lives through a
 // whole day. Each palette carries three sky states — night, dusk, day — plus
@@ -126,64 +133,6 @@ const PALETTES = [
     win: [[[255, 210, 140], 3], [[190, 210, 255], 3]],
     haze: [150, 160, 220], stars: 420 },
 ];
-
-// ---------------------------------------------------------------- helpers
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const smooth = (u) => u * u * (3 - 2 * u);
-// Fractional part, wrapped into [0,1) for negative inputs too. Every clock
-// in the engine — the day, the storm, the ferries' laps — normalizes with
-// this one expression, so no clock can disagree about where a lap begins.
-const mod1 = (x) => ((x % 1) + 1) % 1;
-const mix = (c1, c2, t) => [
-  Math.round(lerp(c1[0], c2[0], t)),
-  Math.round(lerp(c1[1], c2[1], t)),
-  Math.round(lerp(c1[2], c2[2], t)),
-];
-const rgb = (c, a) =>
-  a === undefined ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-
-// ---------------------------------------------------------------- style LUTs
-// Canvas parses a style string on every assignment, and a night city hands it
-// thousands per frame — one freshly-built `rgba(...)` string per lit window,
-// per star, per drop. Every hot loop quantizes anyway, so each colour gets a
-// lazily-built table of pre-formatted rgba strings — one per 1/512 of
-// opacity — and the loops hand the canvas a string it already owns. The
-// quantization is under half a percent of opacity: the eye cannot see it, the
-// op stream can (deliberately, once).
-const ALPHA_STEPS = 512;
-const colorLUTs = new Map();
-function alphaLUT(c) {
-  const key = c[0] * 65536 + c[1] * 256 + c[2];
-  let lut = colorLUTs.get(key);
-  if (!lut) {
-    lut = new Array(ALPHA_STEPS + 1);
-    for (let i = 0; i <= ALPHA_STEPS; i++) {
-      lut[i] = `rgba(${c[0]},${c[1]},${c[2]},${(i / ALPHA_STEPS).toFixed(3)})`;
-    }
-    colorLUTs.set(key, lut);
-  }
-  return lut;
-}
-function rgbaQ(c, a) {
-  const q = a <= 0 ? 0 : a >= 1 ? ALPHA_STEPS : Math.round(a * ALPHA_STEPS);
-  return alphaLUT(c)[q];
-}
-
-// Batched-fill alpha buckets: facade windows and rain drops are gathered into
-// (colour, alpha-bucket) lists so one style assignment covers a whole bucket
-// instead of every item in it.
-const WIN_AB = 64;  // facade window alpha buckets
-const RAIN_AB = 24; // rain alpha buckets, per line-width
 
 // ---------------------------------------------------------------- the day
 // One full day lasts DAY_LEN seconds. Phase 0 is midnight, 0.25 sunrise-ish,
@@ -455,14 +404,6 @@ function buildScene(index, W, H) {
   };
 }
 
-// The cubic bezier's Bernstein blend at parameter u. One evaluator, two
-// consumers — the ferry's position and its wake must never disagree about
-// the curve they both read.
-const bezier3 = (a, c, d, e, u) => {
-  const mt = 1 - u;
-  return mt * mt * mt * a + 3 * mt * mt * u * c + 3 * mt * u * u * d + u * u * u * e;
-};
-
 // Position of a ferry along its bezier at time t. Returns the point plus the
 // raw path parameter, which the wake uses to detect a lap boundary.
 function ferryAt(f, t) {
@@ -653,19 +594,6 @@ function front0(p) { return p.towerN; }
 // but the night reads them. One expression, three consumers — the ferries,
 // the bridge, and the train must never disagree about how dark it is.
 function nightFactor(dayI) { return 0.30 + 0.70 * (1 - dayI); }
-
-// A light is only a light if it has a core and company — the eighth shift's
-// lesson. The halo half of that company: a radial wash from the light's
-// colour down to nothing, laid under the core. Same wash wherever a light
-// bleeds into the air: the twilight pooling at the sun's feet, the ferry's
-// lantern, the beacon's cap, the train's head.
-function drawHalo(ctx, x, y, r, col, a) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, rgb(col, a.toFixed(3)));
-  g.addColorStop(1, rgb(col, 0));
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
-}
 
 // ---------------------------------------------------------------- renderer
 function drawScene(ctx, s, t, grainPattern) {

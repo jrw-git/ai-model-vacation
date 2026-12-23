@@ -19,9 +19,9 @@ import assert from "node:assert";
 // The manifest: index.html's <script src="..."> tags, in order, are the
 // single source of truth for which engine files run and in what order
 // (REFACTORING_MULTIFILE_PLAN §7.2). The expected-list assertion catches a
-// missing AND an extra tag in both directions; while the split hasn't begun
-// the manifest is just ["city.js"].
-const EXPECTED_MANIFEST = ["city.js"];
+// missing AND an extra tag in both directions; the manifest grows one
+// step at a time as Phase 3 extracts files (Step 2a: math.js, style.js).
+const EXPECTED_MANIFEST = ["math.js", "style.js", "city.js"];
 {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const tags = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
