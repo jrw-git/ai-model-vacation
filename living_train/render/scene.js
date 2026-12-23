@@ -1,23 +1,75 @@
 // render/scene.js — drawScene, the frame orchestrator, moved verbatim from
 // city.js (REFACTORING_MULTIFILE_PLAN Step 3c) with its closures drawFog and
-// column intact. Signature unchanged until Step 4b; computeEnv lands in
-// Step 4a and the inline sections (sky / water / weather-fx) extract in
-// Step 4c. Loads after render/city.js, render/bridge.js, render/water.js
-// and destructures its dependencies at load time (§7.1), so the manifest
-// order is the dependency graph.
+// column intact, plus computeEnv (Step 4a, §7.3): every per-frame scalar
+// drawScene derives inline, computed once as a flat pure env. drawScene does
+// not consume env yet (Step 4b wires it in), and the inline sections (sky /
+// water / weather-fx) extract in Step 4c. Loads after render/city.js,
+// render/bridge.js, render/water.js and destructures its dependencies at load
+// time (§7.1), so the manifest order is the dependency graph.
 
 (() => {
   "use strict";
 
   const { mulberry32, clamp, mix, rgb } = Harbor.math;
   const { rgbaQ, drawHalo, RAIN_AB } = Harbor.style;
-  const { cyclePos, skyAt, sleepAt, trainAt, trainCenterFrac } = Harbor.time;
+  const { cyclePos, skyAt, sleepAt, nightFactor, trainAt, trainCenterFrac } = Harbor.time;
   const { stormAt, lightningAt, stormSeed } = Harbor.weather;
   const { renderLayer, drawLitWindows, drawBeacons, litAmount } = Harbor.render.city;
   const { drawFerries } = Harbor.render.water;
   const { drawBridge, drawTrain } = Harbor.render.bridge;
 
   Harbor.render.scene = (() => {
+// ---------------------------------------------------------------- env
+// computeEnv (REFACTORING_MULTIFILE_PLAN Step 4a, §7.3): every per-frame
+// scalar drawScene derives inline, computed once as a flat object. Pure in
+// (s, t): it reads the scene and never writes — all scene mutation (layer
+// canvases, the lightKey cache, rain buckets) stays in the renderers, and
+// the unit tests lock that. The expressions below are drawScene's locals,
+// moved verbatim; drawScene does not consume env yet (Step 4b), so this is
+// dead code except for the tests — a zero-op change by construction.
+function computeEnv(s, t) {
+  const { p, horizon, W } = s;
+  const cp = cyclePos(s, t);
+  const alt = cp.alt;
+  let [top, mid, hor] = skyAt(alt, p);
+
+  const dayI = clamp(alt * 2.2, 0, 1);              // 0 night → 1 full day
+  const warm = clamp(1 - Math.abs(alt) * 3.5, 0, 1); // golden-hour strength
+  const night = nightFactor(dayI);                  // the shared light scalar
+
+  const storm = stormAt(t, s.stormOffset);
+  const rainI = storm.rainI;
+  const flash = lightningAt(t, rainI, stormSeed(s));
+  const stormCol = mix([12, 15, 24], [96, 104, 118], dayI);
+  if (rainI > 0.01) {
+    top = mix(top, stormCol, 0.55 * rainI);
+    mid = mix(mid, stormCol, 0.50 * rainI);
+    hor = mix(hor, stormCol, 0.45 * rainI);
+  }
+
+  const darkness = clamp((0.10 - alt) * 2.8 + 0.30 * rainI, 0, 1);
+  const sleep = sleepAt(cp.phase);                     // small-hours dimming
+  const starA = clamp((0.02 - alt) * 3, 0, 1) * (1 - 0.92 * rainI);
+  const sunX = cp.sun.on ? cp.sun.x : W * 0.5;
+  const vis = 1 - 0.85 * rainI; // how much of the sun and moon the clouds allow
+
+  // the legacy light-cache expression, moved verbatim from drawScene
+  const lightKey = Math.round(sunX / 10) * 64 + Math.round(cp.alt * 24);
+
+  // the traveler's column: computed once and shared by the deck (whose lights
+  // make way for it) and the draw (which carries it across)
+  const tr = trainAt(t, s.train.offset);
+  const trCx = tr.active ? trainCenterFrac(tr, s.train.lenFrac) * W : null;
+
+  // renderLayer's existing env contract — the same shape drawScene builds
+  // inline today (hor is the storm-mixed horizon)
+  const layerEnv = { p, W, horizon, hor, sunX, alt, dayI, warm };
+
+  return { t, cp, alt, top, mid, hor, dayI, warm, night, storm, rainI,
+           flash, stormCol, darkness, sleep, starA, sunX, vis, lightKey,
+           tr, trCx, layerEnv };
+}
+
 // ---------------------------------------------------------------- renderer
 function drawScene(ctx, s, t, grainPattern) {
   const { p, horizon, W, H } = s;
@@ -343,6 +395,6 @@ function drawScene(ctx, s, t, grainPattern) {
   ctx.fillRect(0, 0, W, H);
 }
 
-    return { drawScene };
+    return { drawScene, computeEnv };
   })();
 })();

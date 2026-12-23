@@ -236,6 +236,7 @@ if (typeof globalThis !== "undefined") {
     sleepAt: Harbor.time.sleepAt, skyAt: Harbor.time.skyAt,
     buildScene: Harbor.build.buildScene, ferryAt: Harbor.build.ferryAt,
     litAmount: Harbor.render.city.litAmount, DAY_LEN: Harbor.time.DAY_LEN,
+    computeEnv: Harbor.render.scene.computeEnv,
     stormAt: Harbor.weather.stormAt, lightningAt: Harbor.weather.lightningAt,
     STORM_LEN: Harbor.weather.STORM_LEN, bridgeCableY: Harbor.time.bridgeCableY,
     trainAt: Harbor.time.trainAt, trainCenterFrac: Harbor.time.trainCenterFrac,

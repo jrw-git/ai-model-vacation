@@ -432,13 +432,13 @@ total += runPass("?t=120", "resize-during-fade", {
   // keys, so the module split must carry them all across with identical
   // names (REFACTORING_MULTIFILE_PLAN §7.5). A dropped or renamed export
   // fails here; an added one fails until it is added to this list
-  // deliberately (computeEnv lands with Step 4a).
+  // deliberately (computeEnv landed with Step 4a).
   assert.deepStrictEqual(
     Object.keys(H).sort(),
     ["DAY_LEN", "PALETTES", "STORM_LEN", "TRAIN_ACTIVE", "TRAIN_LEN", "bezier3",
-     "bridgeCableY", "buildScene", "cyclePos", "deckLightDim", "ferryAt",
-     "lightningAt", "litAmount", "mod1", "skyAt", "sleepAt", "stats",
-     "stormAt", "stormSeed", "trainAt", "trainCenterFrac"],
+     "bridgeCableY", "buildScene", "computeEnv", "cyclePos", "deckLightDim",
+     "ferryAt", "lightningAt", "litAmount", "mod1", "skyAt", "sleepAt",
+     "stats", "stormAt", "stormSeed", "trainAt", "trainCenterFrac"],
     "__harbor export surface changed — the split must preserve identical keys");
 
   // sleep curve: dark at midnight and noon, full at 3am, gone before sunrise
@@ -646,6 +646,81 @@ total += runPass("?t=120", "resize-during-fade", {
     assert.equal(s1.train.offset, s2.train.offset, "the timetable must not depend on the window");
     assert.equal(s1.train.lenFrac, s2.train.lenFrac, "train length must be a pure fraction");
     assert.equal(s1.train.bodyFrac, s2.train.bodyFrac, "train body must be a pure fraction");
+  }
+
+  // computeEnv (Step 4a): the flat per-frame env must be finite everywhere,
+  // agree with the direct clock calls value for value (the unit-level net for
+  // the F1-class value bugs the inline lightKey test above cannot catch), and
+  // be pure — same (s, t), same env, and the scene untouched.
+  {
+    const clamp01 = (x) => Math.min(1, Math.max(0, x));
+    for (let i = 0; i < H.PALETTES.length; i++) {
+      const s = H.buildScene(i, 1280, 800);
+      // fixed samples plus one at the storm's peak, so the storm-mixed sky
+      // path (rainI = 1) is exercised in every scene
+      const tSamples = [0, 17.3, 1234.5, 99999, ((0.5 - s.stormOffset) % 1 + 1) % 1 * H.STORM_LEN];
+      for (const t of tSamples) {
+        const env = H.computeEnv(s, t);
+
+        // finitude: every numeric field finite, at every sample
+        for (const k of ["t", "alt", "dayI", "warm", "night", "rainI", "flash",
+                         "darkness", "sleep", "starA", "sunX", "vis", "lightKey"]) {
+          assert.ok(Number.isFinite(env[k]), `scene ${i}: env.${k} not finite at t=${t}`);
+        }
+        assert.ok(Number.isFinite(env.cp.alt) && Number.isFinite(env.cp.phase),
+          `scene ${i}: env.cp not finite at t=${t}`);
+        assert.ok(Number.isFinite(env.tr.p), `scene ${i}: env.tr.p not finite at t=${t}`);
+        if (env.trCx !== null) {
+          assert.ok(Number.isFinite(env.trCx), `scene ${i}: env.trCx not finite at t=${t}`);
+        }
+
+        // agreement: env must equal the direct calls, value for value
+        assert.equal(env.rainI, H.stormAt(t, s.stormOffset).rainI,
+          `scene ${i}: env.rainI drifted at t=${t}`);
+        assert.equal(env.flash, H.lightningAt(t, env.rainI, H.stormSeed(s)),
+          `scene ${i}: env.flash drifted at t=${t}`);
+        assert.deepEqual(env.tr, H.trainAt(t, s.train.offset),
+          `scene ${i}: env.tr drifted at t=${t}`);
+        assert.equal(env.trCx, env.tr.active ? H.trainCenterFrac(env.tr, s.train.lenFrac) * s.W : null,
+          `scene ${i}: env.trCx drifted at t=${t}`);
+        // the legacy lightKey formula, evaluated on env's own sunX/alt
+        assert.equal(env.lightKey, Math.round(env.sunX / 10) * 64 + Math.round(env.alt * 24),
+          `scene ${i}: env.lightKey drifted at t=${t}`);
+        assert.equal(env.darkness, clamp01((0.10 - env.cp.alt) * 2.8 + 0.30 * env.rainI),
+          `scene ${i}: env.darkness drifted at t=${t}`);
+        assert.equal(env.sleep, H.sleepAt(env.cp.phase),
+          `scene ${i}: env.sleep drifted at t=${t}`);
+        assert.equal(env.starA, clamp01((0.02 - env.cp.alt) * 3) * (1 - 0.92 * env.rainI),
+          `scene ${i}: env.starA drifted at t=${t}`);
+      }
+    }
+
+    // purity: same (s, t) → deep-equal env; and the scene is untouched —
+    // no JSON snapshot (the scene holds canvases/ctx), spot-check the fields
+    // instead, including the caches the renderers own
+    {
+      const s = H.buildScene(2, 1280, 800);
+      const before = {
+        W: s.W, H: s.H, horizon: s.horizon,
+        stormOffset: s.stormOffset,
+        trainOffset: s.train.offset, lenFrac: s.train.lenFrac,
+        lightKeys: s.layers.map((L) => L.lightKey),
+        buckets: s.rainBuckets ?? null,
+      };
+      const e1 = H.computeEnv(s, 321.654);
+      const e2 = H.computeEnv(s, 321.654);
+      assert.deepEqual(e1, e2, "computeEnv must be pure: same (s, t), same env");
+      assert.equal(s.W, before.W);
+      assert.equal(s.H, before.H);
+      assert.equal(s.horizon, before.horizon);
+      assert.equal(s.stormOffset, before.stormOffset);
+      assert.equal(s.train.offset, before.trainOffset);
+      assert.equal(s.train.lenFrac, before.lenFrac);
+      assert.deepEqual(s.layers.map((L) => L.lightKey), before.lightKeys,
+        "computeEnv must not touch the layer lightKey cache");
+      assert.equal(s.rainBuckets ?? null, before.buckets,
+        "computeEnv must not create rain buckets");
+    }
   }
 }
 
