@@ -2,7 +2,8 @@
 // inline water sections of drawScene (water gradient, mirror reflections,
 // window glints, columns, shimmer, rain glints) arrive here in Step 4c.
 // Verbatim move from city.js (REFACTORING_MULTIFILE_PLAN Step 3c);
-// signature unchanged until Step 4b. Loads after render/city.js and
+// signature unified to take env in Step 4b (§7.4). Loads after
+// render/city.js and
 // destructures its dependencies at load time (§7.1), so the manifest order
 // is the dependency graph.
 
@@ -11,7 +12,6 @@
 
   const { mod1, bezier3 } = Harbor.math;
   const { rgbaQ, drawHalo } = Harbor.style;
-  const { nightFactor } = Harbor.time;
   const { ferryAt } = Harbor.build;
 
   Harbor.render.water = (() => {
@@ -20,8 +20,8 @@
 // age (sampled from its own past along the bezier), and a two-segment
 // wobbling reflection beneath. The wake samples in path-time and skips any
 // point whose lap has wrapped, so no streak ever spans the whole harbor.
-function drawFerries(ctx, s, t, dayI) {
-  const night = nightFactor(dayI); // they run day and night; the night reads them
+function drawFerries(ctx, s, env) {
+  const { t, night } = env; // they run day and night; the night reads them
   for (const f of s.ferries) {
     const col = f.green ? [140, 255, 170] : [255, 236, 180];
     const pos = ferryAt(f, t);

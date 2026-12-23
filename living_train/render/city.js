@@ -1,7 +1,8 @@
 // render/city.js — the city renderers: renderLayer (the per-frame relit
 // engine that paints a layer's offscreen canvas), front0, litAmount,
 // drawLitWindows, drawBeacons. Verbatim moves from city.js (REFACTORING_
-// MULTIFILE_PLAN Step 3b); signatures unchanged until Step 4b. Loads after
+// MULTIFILE_PLAN Step 3b); signatures unified to take env in Step 4b (§7.4).
+// Loads after
 // city-build.js and destructures its dependencies at load time (§7.1), so
 // the manifest order is the dependency graph.
 
@@ -104,7 +105,8 @@
     }
 
     // Lit windows: painted per-frame over the cached facades.
-    function drawLitWindows(ctx, L, darkness, sleep, t) {
+    function drawLitWindows(ctx, L, env) {
+      const { darkness, sleep, t } = env;
       if (darkness <= 0.02) return;
       // Gather into per-colour, per-alpha-bucket lists — the style is then set
       // once per bucket instead of once per window. Windows within a layer never
@@ -130,7 +132,8 @@
     }
 
     // Aircraft-warning beacons on the antenna tips, blinking; brighter after dark.
-    function drawBeacons(ctx, L, t, dayI) {
+    function drawBeacons(ctx, L, env) {
+      const { t, dayI } = env;
       for (const b of L.beacons) {
         const on = Math.sin(t * 1.9 + b.ph) > 0.55;
         const a = (on ? 0.85 : 0.10) * (0.55 + 0.45 * (1 - dayI));

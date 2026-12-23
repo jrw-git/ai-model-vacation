@@ -67,7 +67,7 @@
   const { buildScene } = Harbor.build;
   const { stormAt, lightningAt, stormSeed } = Harbor.weather;
   const { trainAt } = Harbor.time;
-  const { drawScene } = Harbor.render.scene;
+  const { drawScene, computeEnv } = Harbor.render.scene;
 
 // ---------------------------------------------------------------- grain
 function makeGrainTile() {
@@ -201,14 +201,15 @@ const STATS = { resizes: 0, builds: 0 };
     last = now;
 
     if (prev >= 0) {
-      drawScene(ctx, scenes[prev], t, grainPattern);
+      // the fade draws two scenes ⇒ two computeEnv calls per fading frame
+      drawScene(ctx, scenes[prev], computeEnv(scenes[prev], t), grainPattern);
       ctx.globalAlpha = 1 - fade;
-      drawScene(ctx, scenes[current], t, grainPattern);
+      drawScene(ctx, scenes[current], computeEnv(scenes[current], t), grainPattern);
       ctx.globalAlpha = 1;
       fade -= dt / 1.4;
       if (fade <= 0) prev = -1;
     } else {
-      drawScene(ctx, scenes[current], t, grainPattern);
+      drawScene(ctx, scenes[current], computeEnv(scenes[current], t), grainPattern);
     }
     if (DEBUG) {
       const st = stormAt(t, scenes[current].stormOffset);

@@ -1,6 +1,7 @@
 // render/bridge.js — the bridge renderers: warm0, drawBridge, drawTrain.
 // Verbatim moves from city.js (REFACTORING_MULTIFILE_PLAN Step 3c);
-// signatures unchanged until Step 4b. Loads after render/city.js and
+// signatures unified to take env in Step 4b (§7.4). Loads after
+// render/city.js and
 // destructures its dependencies at load time (§7.1), so the manifest order
 // is the dependency graph.
 
@@ -9,7 +10,7 @@
 
   const { lerp, mix, rgb } = Harbor.math;
   const { rgbaQ, drawHalo } = Harbor.style;
-  const { nightFactor, bridgeCableY, deckLightDim, trainCenterFrac } = Harbor.time;
+  const { nightFactor, bridgeCableY, deckLightDim } = Harbor.time;
 
   Harbor.render.bridge = (() => {
 // The bridge's warm light: the city's own haze carried onto the deck and the
@@ -24,9 +25,10 @@ function warm0(p) { return mix([255, 220, 160], p.haze, 0.25); }
 // the girder occludes them as they pass, and the suspenders are thin enough
 // to read through. The harbor gets the bridge's share too: deck lights and
 // beacons answer in wobbling reflections below the girder.
-function drawBridge(ctx, s, t, dayI, hor, trCx) {
+function drawBridge(ctx, s, env) {
   const { W, p } = s;
   const b = s.bridge;
+  const { t, dayI, hor, trCx } = env; // hor is the storm-mixed horizon
   const night = nightFactor(dayI); // lights run day and night; the night reads them
 
   // The silhouette tone: near-black at night, a dark warm gray by day, never
@@ -175,12 +177,12 @@ function drawBridge(ctx, s, t, dayI, hor, trCx) {
 // lights have already made way. At night the harbor wears its share: a
 // moving smear of warm light under the girder, wobbling like every other
 // reflection in this harbor.
-function drawTrain(ctx, s, t, dayI, tr) {
+function drawTrain(ctx, s, env) {
+  const { t, dayI, tr, trCx: cx } = env;
   if (!tr.active) return;
   const { W, H, p } = s;
   const b = s.bridge;
   const night = nightFactor(dayI);
-  const cx = trainCenterFrac(tr, s.train.lenFrac) * W;
   const len = s.train.lenFrac * W;
   const bodyH = s.train.bodyFrac * H;
   const bodyTop = b.deckY - 5 - bodyH; // it rides on the railing line

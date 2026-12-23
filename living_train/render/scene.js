@@ -1,9 +1,10 @@
 // render/scene.js — drawScene, the frame orchestrator, moved verbatim from
 // city.js (REFACTORING_MULTIFILE_PLAN Step 3c) with its closures drawFog and
 // column intact, plus computeEnv (Step 4a, §7.3): every per-frame scalar
-// drawScene derives inline, computed once as a flat pure env. drawScene does
-// not consume env yet (Step 4b wires it in), and the inline sections (sky /
-// water / weather-fx) extract in Step 4c. Loads after render/city.js,
+// drawScene derives inline, computed once as a flat pure env. Step 4b wires
+// env into drawScene (ctx, s, env, grainPattern) and unifies the renderer
+// signatures (§7.4); the inline sections (sky / water / weather-fx) extract
+// in Step 4c. Loads after render/city.js,
 // render/bridge.js, render/water.js and destructures its dependencies at load
 // time (§7.1), so the manifest order is the dependency graph.
 
@@ -25,8 +26,7 @@
 // (s, t): it reads the scene and never writes — all scene mutation (layer
 // canvases, the lightKey cache, rain buckets) stays in the renderers, and
 // the unit tests lock that. The expressions below are drawScene's locals,
-// moved verbatim; drawScene does not consume env yet (Step 4b), so this is
-// dead code except for the tests — a zero-op change by construction.
+// moved verbatim; drawScene consumes env since Step 4b.
 function computeEnv(s, t) {
   const { p, horizon, W } = s;
   const cp = cyclePos(s, t);
@@ -71,30 +71,13 @@ function computeEnv(s, t) {
 }
 
 // ---------------------------------------------------------------- renderer
-function drawScene(ctx, s, t, grainPattern) {
+function drawScene(ctx, s, env, grainPattern) {
   const { p, horizon, W, H } = s;
-  const cp = cyclePos(s, t);
-  let [top, mid, hor] = skyAt(cp.alt, p);
-
-  const dayI = clamp(cp.alt * 2.2, 0, 1);            // 0 night → 1 full day
-  const warm = clamp(1 - Math.abs(cp.alt) * 3.5, 0, 1); // golden-hour strength
-  // The weather: while the cell is overhead the sky slate-darkens, the sun
-  // and moon are swallowed, the stars drown, and the windows kindle EARLY —
-  // the city reads the darkening sky before the calendar says it is night.
-  const storm = stormAt(t, s.stormOffset);
-  const rainI = storm.rainI;
-  const flash = lightningAt(t, rainI, stormSeed(s));
-  const stormCol = mix([12, 15, 24], [96, 104, 118], dayI);
-  if (rainI > 0.01) {
-    top = mix(top, stormCol, 0.55 * rainI);
-    mid = mix(mid, stormCol, 0.50 * rainI);
-    hor = mix(hor, stormCol, 0.45 * rainI);
-  }
-  const darkness = clamp((0.10 - cp.alt) * 2.8 + 0.30 * rainI, 0, 1);
-  const sleep = sleepAt(cp.phase);                     // small-hours dimming
-  const starA = clamp((0.02 - cp.alt) * 3, 0, 1) * (1 - 0.92 * rainI);
-  const sunX = cp.sun.on ? cp.sun.x : W * 0.5;
-  const vis = 1 - 0.85 * rainI; // how much of the sun and moon the clouds allow
+  // The per-frame scalars, destructured from the env computeEnv built once
+  // at the call site (Step 4b) — same names as the old inline derivations,
+  // so the body below is untouched.
+  const { t, cp, top, mid, hor, dayI, warm, storm, rainI, flash, stormCol,
+          darkness, sleep, starA, sunX, vis, lightKey } = env;
 
   // --- sky
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -166,9 +149,6 @@ function drawScene(ctx, s, t, grainPattern) {
   }
 
   // --- city layers, far -> near, relit; fog drifting between them
-  const lightKey = Math.round(sunX / 10) * 64 + Math.round(cp.alt * 24);
-  const env = { p, W, horizon, hor, sunX, alt: cp.alt, dayI, warm };
-
   const drawFog = (f) => {
     const drift = Math.sin(t * 0.05 * (10 / f.speed) + f.phase) * W * 0.04;
     const g = ctx.createLinearGradient(0, f.y, 0, f.y + f.h);
@@ -184,12 +164,12 @@ function drawScene(ctx, s, t, grainPattern) {
     if (i === 2) drawFog(s.fog[0]);
     const L = s.layers[i];
     if (L.lightKey !== lightKey) {
-      renderLayer(L, env);
+      renderLayer(L, env.layerEnv);
       L.lightKey = lightKey;
     }
     ctx.drawImage(L.canvas, 0, 0);
-    drawLitWindows(ctx, L, darkness, sleep, t);
-    drawBeacons(ctx, L, t, dayI);
+    drawLitWindows(ctx, L, env);
+    drawBeacons(ctx, L, env);
     if (i === 1) drawFog(s.fog[1]);
   }
 
@@ -259,7 +239,7 @@ function drawScene(ctx, s, t, grainPattern) {
   }
 
   // --- the ferries: small lights crossing, trailing wakes and reflections
-  drawFerries(ctx, s, t, dayI);
+  drawFerries(ctx, s, env);
 
   // --- the traveler's column on the water (sun by day, moon by night)
   const column = (cx, col, strength) => {
@@ -368,12 +348,11 @@ function drawScene(ctx, s, t, grainPattern) {
     }
   }
 
-  // --- the train: the bridge's cargo. Computed once and shared by the deck
-  // (whose lights make way for it) and the draw (which carries it across).
-  const tr = trainAt(t, s.train.offset);
-  const trCx = tr.active ? trainCenterFrac(tr, s.train.lenFrac) * W : null;
-  drawBridge(ctx, s, t, dayI, hor, trCx);
-  drawTrain(ctx, s, t, dayI, tr);
+  // --- the train: the bridge's cargo. Computed once in computeEnv and
+  // shared by the deck (whose lights make way for it) and the draw (which
+  // carries it across).
+  drawBridge(ctx, s, env);
+  drawTrain(ctx, s, env);
 
   // --- film grain (drifting tile) + vignette
   // The drift is a pure function of t — the lightning's slot-hash trick, one
