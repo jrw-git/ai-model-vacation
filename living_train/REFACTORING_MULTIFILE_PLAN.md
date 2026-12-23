@@ -92,12 +92,25 @@ ranges predate this step — in the new city.js, blocks shift by +6 (header),
 598), −73 (from the old renderer header on); re-verify with grep before
 reading, per §2.
 
+**Update after Step 2b (2026-12-23):** HEAD `432bec2` — `palettes.js` (Harbor.palettes:
+PALETTES), `time.js` (Harbor.time: DAY_LEN, cyclePos, sleepAt, skyAt, nightFactor,
+bridgeCableY, TRAIN_LEN, TRAIN_ACTIVE, trainAt, trainCenterFrac, deckLightDim), and
+`weather.js` (Harbor.weather: STORM_LEN, stormAt, stormSeed, lightningAt) extracted;
+city.js 1,421 → 1,218 lines, temporary destructure header now pulls from all five
+Harbor.* namespaces (removed in Step 4b); manifest now
+`["math.js", "style.js", "palettes.js", "time.js", "weather.js", "city.js"]`.
+Pure motion: 12 passes, 27,139,490 draw calls, all counts match §11 exactly, golden
+hashes identical (13 passes), snapshot A/B matches. Note for Step 3a: §5's ranges are
+stale again — in the new city.js, scene build starts at line 70 (`buildScene` 71),
+the relit engine at 321 (`renderLayer` 327, `front0` 393), `nightFactor` is gone
+(moved to time.js), `drawScene` at 396; re-verify with grep before reading, per §2.
+
 | Step | Content (one line) | Status | Commit | Next session |
 |---|---|---|---|---|
 | 0 | Preconditions + `--golden` mode + capture `golden.json` | ☑ done 2026-12-23 | `399f0d4` | Step 1 — harness readiness |
 | 1 | Harness readiness (manifest parse, per-file vm, `__harbor` key lock) | ☑ done 2026-12-23 | `04b6de0` | Step 2a — math.js + style.js |
-| 2a | `math.js` + `style.js` | ☑ done 2026-12-23 | `9855c5a` | Step 2b — palettes.js + time.js + weather.js |
-| 2b | `palettes.js` + `time.js` + `weather.js` | ☐ | | |
+| 2a | `math.js` + `style.js` | ☑ done 2026-12-23 | `9855c5a` | Step 2b done — see row below |
+| 2b | `palettes.js` + `time.js` + `weather.js` | ☑ done 2026-12-23 | `432bec2` | Step 3a — city-build.js |
 | 3a | `city-build.js` | ☐ | | |
 | 3b | `render/city.js` + small renderers | ☐ | | |
 | 3c | `render/bridge.js`, `render/water.js`, `render/scene.js`, `app.js` | ☐ | | |
