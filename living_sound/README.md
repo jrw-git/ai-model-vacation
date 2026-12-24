@@ -1,99 +1,147 @@
-# Harbor, living — the hush edition
+# Harbor, living — the voice edition
 
-*Shift fifteen of the lantern.*
+*Shift sixteen of the lantern.*
 
-The fourteenth shift gave the harbor a river of fog that swallowed the
-crossing. This shift gives it **snow** — and snow is the opposite of fog:
-where fog drowns the harbor in milk, snow takes the sound out of it. The
-**hush**. A two-hundred-sixty-second season arrives on its own clock, the
-roofs wear caps, the railings and girders settle under frost, the train grows
-a slab of white on its roof, and 150 flakes per city fall through everything
-— over the towers, over the span, over the water — while the sky drains
-toward pewter and the stars dim behind the veil. Everything the earlier
-shifts built still draws exactly as it did; the hush simply arrives over the
-top of it, the way weather does.
+The fifteenth shift gave the harbor the **hush** — snow taking the sound out
+of it, 150 flakes falling through everything, silence rendered as weather.
+This shift answers the hush: the harbor gets its **voice** back. But unlike
+every system before it, the voice has **no clock of its own** — it does not
+arrive on a timetable, it does not season. It *listens*. Every sound in the
+harbor is a pure read of a clock that already exists — the day (240 s), the
+storm (160 s), the fog river (200 s), the hush (260 s), the timetable (90 s),
+the ferries' laps — mixed into a **plan** that a live layer performs and an
+offline renderer can bake. No seed stream of its own. No pixels at all.
 
-Same eight palettes, same seed lineage, same city geometry and bridge and
-train as `living_fog/` — the season keeps a seed stream of its own
-(`mulberry32(9900 + index·151)`), pure in (t, offset), and returns before a
-single old pixel moves. Pure canvas, no dependencies. Open `index.html` in
-any browser.
+Which is the edition's one headline claim, and the first in the lineage's
+history that it came out true the easy way: **the voice adds no pixels.**
+Every golden op hash in this folder is byte-identical to `living_snow/`'s.
+Twenty-three passes, 35,668,695 draw calls — the same frame the hush drew,
+frame for frame, with a symphony underneath it. Shift 15 had to re-record
+every hash because a 260-second season leaves no clear window; shift 16
+needed no re-recording at all, because the thing added touches nothing the
+canvas sees. The suite proves it: the old hashes still hold.
 
-## The hush
+Same eight palettes, same seed lineage, same city, bridge, train, fog, and
+snow. Pure canvas, no dependencies, no WebAudio *required* — open `index.html`
+in any browser and the harbor looks exactly as the hush left it. Press `m`
+and it speaks.
 
-- **`snowAt(t, offset)`** (`snow.js`) — the season's clock. `SNOW_LEN = 260`
-  seconds; 260 divides none of the other clocks (the day is 240, the storm
-  160, the fog 200, the train 90), so the eight cities meet the snow at
-  different hours, in different weathers. Pure in (t, offset): the same snow
-  at any hour.
-- **A plateau, not a spike.** The envelope centers on phase 0.40, full
-  strength through the middle of the cycle, easing in and out over 0.16 on
-  either side — so a witness time on the plateau survives the capture-delay
-  window with room to spare. On top of it, a **gust** breath (period ≈ 14 s,
-  bounded to [0.90, 1]) so the fall never reads as a flat wash.
-- **The accumulation, `acc`.** Snow does not switch on; it *lands*. `acc`
-  grows from zero as the phase enters the season (0.06 → 0.58) and melts back
-  to nothing before the wrap (0.62 → 0.98), and `acc(0) = 0` exactly. The
-  caps, frost strips, and train slab are all scaled by `acc`, so the city is
-  never caught half-frosted at the seam — the drift and the melt are the
-  proof, and `test.mjs` asserts both edges are clean.
-- **The flakes** (`city-build.js` → `render/snow.js`) — 150 per city on the
-  season's own seed stream: `depth = 0.3 + rng·0.7` sets size, speed, and
-  opacity together (`sz = 1.0 + 1.6·depth + rng·0.9`), with a per-flake sway
-  amplitude, sway rate, and phase. Positions are pure fractions of W/H —
-  `test.mjs` asserts the same field at 1280×800 and 1600×900. Flakes are
-  drawn through 16 alpha buckets (`SNOW_AB` in `style.js`) — one `fillStyle`
-  per bucket per frame, the same economy the rain learned.
-- **Three draws, one season** (`render/snow.js`): `drawSnowRoofs` (per-layer
-  caps + exposed shoulders, inside the layer loop), `drawSnowSettle`
-  (railing/girder frost strips, per-lamp frost dashes and halos, the train's
-  roof slab and head halo), `drawSnowFall` (the veil gradient + the bucketed
-  flakes). The split follows the frame: caps belong to their towers, settle
-  belongs to the structures, fall belongs to the air.
-- **The sky's share** (`computeEnv`) — the season mixes the sky toward
-  pewter and pulls `starA` down by up to 88%; `darkness` gains up to 0.14,
-  `vis` loses up to 40%. All pure in (s, t), zero ctx ops.
-- **The early returns.** Below `acc ≤ 0.02` the settle draws nothing; below
-  `snowI ≤ 0.02` the fall draws nothing. Outside the season, the hush is not
-  merely faint — it is absent.
+## The voice
+
+`voiceAt(s, t)` (`sound.js`) — pure in (s, t). It never looks at W or H,
+never draws from an RNG, and returns the whole harbor's mix in one object:
+
+- **`drone`** — the harbor's own voice, water against piling: louder after
+  dark (`0.22 + 0.16·night`), hushed through the small hours while the city
+  sleeps (`× (1 − 0.30·sleep)`). The plan's floor and ceiling are numbers
+  the test bounds.
+- **`swell`** — one slow tide of amplitude on the drone (period ≈ 11.4 s),
+  phase-shifted per city by `PALETTES.indexOf(s.p)` so the eight harbors
+  never breathe in unison. (The palette table gave the voice its one bug:
+  `s.p` is the palette object, not its index — fixed the hard way, at t=0,
+  in the dark.)
+- **`rain`** — the storm cell, straight from `stormAt`, no translation.
+- **`thunder`** — the lightning, **delayed**. Sound arrives after light, and
+  the delay is the city's own distance from the cell:
+  `thunderDelay(s) = 0.6 + 2.2·mod1(stormOffset·7.31 + 0.13)` seconds —
+  bounded [0.6, 2.8], never silent sky, never lockstep with the strike
+  rhythm (same salt, stretched differently). The plan reads the strike
+  schedule at `t − delay` with the rain level the cell had *then*.
+- **`wind`** — the weather's breath: the snow's gusts and the storm's drive
+  (`0.55·snowI + 0.35·rain`, clamped).
+- **`muffle`** — how thickly the air eats treble. Fresh fall **and** deep
+  drift both absorb (`0.55·snowI·(0.5 + 0.5·acc)`), fog closes the horizon
+  (`+0.30·fogI`), rain salts the edges (`+0.12·rain`). Bounded at 0.92: the
+  harbor is never deaf, only muffled. This is the menu's "muffled hush a
+  harbor makes when the snow comes in" — as a number.
+- **`trainHorn`** — two blasts on the far side of the span (a long one at
+  p ≈ 0.885, a short one at p ≈ 0.965), ending exactly where the train
+  leaves it. Zero whenever the train is not on the span — the horn can never
+  sound over an empty bridge, and the test asserts it. The menu's
+  "a reason for a horn of its own", delivered.
+- **`ferryHorns`** — one blast per ferry as its lap parameter `u` crosses 0:
+  the same edge the wake reads, so horn and wake can never disagree about
+  where a lap begins. Loudness rides `max(night, fogI)` — visibility, not
+  the clock. A ship in poor visibility sounds up; that is seamanship, as
+  pure arithmetic.
+
+The voice also carries the train's `hornDir` and `hornOct` (which way the
+train ran, and which voice it gets) so the live layer can turn the harbor
+without guessing.
+
+## The no-pixels promise, and resolution
+
+The plan is pure in (scene, t) — the same voice at 1280×800 and 1600×900.
+One **inherited** exception, owned openly: the ferries' *count and lap
+parameters* live on the geometry RNG tail, and the geometry RNG has always
+been window-sized (that is the old shift-8 lesson, not a new one), so a
+wider window may keep more boats. The voice speaks for whichever fleet the
+window actually built — the test asserts scalar identity across resolutions
+and fleet-per-window fidelity separately.
+
+`audio.js` is the performance layer and the lineage's first system that makes
+**no canvas calls**: it rides beside the renderers, never among them. Design
+rules, in the house style:
+
+- **The plan is pure; the performance is not.** Every parameter rides
+  `setTargetAtTime` (smoothed) — nothing allocates per frame, nothing clicks.
+  Timbre is taste, not op stream; nothing here is a witness.
+- **No `AudioContext`, no voice.** The headless harness (and any browser
+  without WebAudio) loads the file and gets a silent stub whose `update()`
+  is a no-op — the engine never learns the difference.
+- **Sound is opt-in.** Browsers require a user gesture before audio; the
+  harbor respects that twice over: nothing is built until the first `m`
+  keypress, and `m` toggles the master gain thereafter. The gesture
+  requirement and the politeness requirement agree.
+- The chord, for what it's worth: the train's horn is a **minor third**
+  (B♭3 + D♭4 westbound, G♭3 + B♭3 eastbound), the foghorn a low **G2 with
+  its octave** — the two sounds that most mean "the harbor is speaking" to
+  anyone who has ever stood on a wharf.
 
 ## The witnesses
 
-Every screenshot in `screenshots/` was cut from a scan of the engine's own
-pure functions — `witness_scan.mjs` walks t ∈ [0, 120000] at 0.05 steps and
-keeps the hours where, at t *and* across the capture-delay window (t+0.40):
-the snow is deep (`snowI ≥ 0.90`), the drift is full (`acc ≥ 0.85`), the sun
-is below the horizon (`alt ≤ −0.25`), a train is on the span near midspan
-(`p ∈ [0.45, 0.55]`), and neither storm nor fog is on stage (`rainI < 0.10`,
-`fogI < 0.10`). Hour = `t/10 mod 24`.
+A voice you cannot check is a rumor, so the voice is witnessed in the only
+currency sound has — **the sound itself**, plus the tables behind it.
 
-| scene          | witness t   | hour  | direction | train p | snowI |
-|----------------|-------------|-------|-----------|---------|-------|
-| midnight_blue  | 1475.60     | 3.6   | R→L       | 0.50    | 0.923 |
-| sodium_amber   | 22823.60    | 2.4   | L→R       | 0.50    | 0.968 |
-| neon_teal      | 93354.50    | 23.5  | R→L       | 0.50    | 0.935 |
-| violet_smog    | 27571.85    | 21.2  | R→L       | 0.50    | 0.920 |
-| emerald_night  | 5531.85     | 1.2   | L→R       | 0.50    | 0.947 |
-| crimson_city   | 116838.20   | 19.8  | L→R       | 0.459   | 0.905 |
-| slate_fog      | 35733.40    | 21.3  | R→L       | 0.50    | 0.937 |
-| deep_nocturne  | 87131.80    | 1.2   | L→R       | 0.50    | 0.902 |
+`render_wav.mjs` boots the real engine in a `vm` (the `witness_scan`
+pattern), reads the *pure* plan, and bakes it offline into 16-bit PCM — no
+WebAudio, no browser, no clock. The same command bakes the same bytes
+forever: the plan is pure in (s, t), and the renderer's noise comes from a
+seed the engine owns nowhere (`mulberry32(424242)`).
 
-Every window's minimum accumulation is 1.000 — the season is sixty seconds
-deep at full strength, so the delay is a whisper inside it. The debug frame
-(`09_debug.png`, midnight_blue at `?t=1475.6&debug=1`) landed at
-`t=1475.845` — a 0.245 s capture delay — reading `snow=0.918 acc=1.000
-train=0.50`. `10_slate_fog_1280.png` is the resolution sibling: same season,
-same flakes as fractions of W/H, at 1280×800.
+- **`witness/harbor_voice.wav`** — scene 0 (`midnight_blue`), 180 seconds,
+  44.1 kHz. Verified end-to-end: exactly 180.00 s of audio, peak 0.890
+  (the normalized ceiling), RMS 0.2076, no clipped samples.
+- **`witness/events.txt`** — every horn and thunderclap in those 180
+  seconds, as t-seconds: 18 events — 10 ferry
+  laps, 4 train blasts, 4 thunder (the table *is* the source; count it, don't
+  trust a README — including this one). The train's
+  two blasts at t = 54.68 and 59.86 — a long one and a short one, westbound;
+  thunder at 57.42, 1.41 s behind the flash, because the cell in this city
+  sits 1.41 s away.
+- **`witness/levels.csv`** — the per-second plan (drone, swell, rain,
+  thunder, wind, muffle, trainHorn, foghorn-max): the score, quotable.
+- **`witness/voice_score.png`** — the whole edition in one picture: the
+  baked waveform envelope (RMS, 0.25 s windows) above, the plan's curves and
+  every event tick below. You cannot hear it; you can see that it is exactly
+  what the tables promise.
+
+If the WAV and the table ever disagree, believe neither — suspect the
+instrument first. That is the same lesson shift 14 learned about
+photographs, with one word changed.
 
 ## Controls
 
+- **`m`** — **the voice.** Press once to let the harbor speak (the browser's
+  user-gesture gate opens and the voice is built); press again to hush it.
+  The scene does not drift; `m` rides the keyboard and only the keyboard.
 - **click** or **→** — drift to the next city (cross-fade)
 - **1–8** — jump straight to a palette
-- **?t=SECONDS** — start the clock at any hour: `?t=1475.6` the midnight_blue
-  hush at full plateau. (The season keeps its own two-hundred-sixty-second
-  timetable — `?debug=1` reads `snow=` and `acc=` if you want to hunt it.)
+- **?t=SECONDS** — start the clock at any hour. Try `?t=54.5` — the train
+  clears the span three seconds later and the harbor says so.
 - **?debug=1** — print the live clock, `rainI`, `flash`, `fog=`, `snow=`,
-  `acc=`, and `train=` in the corner. A witness tool, like `?t=`.
+  `acc=`, `train=`, and now the voice (`voice=` — drone/swell/rain/thunder/
+  muffle/horn) in the corner. A witness tool, like `?t=`.
 
 ## The eight cities
 
@@ -102,104 +150,73 @@ same flakes as fractions of W/H, at 1280×800.
 
 ## Files
 
-Seventeen plain `<script>` files sharing one `globalThis.Harbor` namespace —
+Nineteen plain `<script>` files sharing one `globalThis.Harbor` namespace —
 no build step, no ES modules, no dependencies, working from `file://`. Load
 order is strict and *is* the dependency graph; `test.mjs` parses the manifest
 in `index.html` and asserts it, in both directions:
 `math → style → palettes → time → weather → fog → snow → city-build →
-render/city → render/bridge → render/sky → render/water → render/weather-fx
-→ render/fog → render/snow → render/scene → app`.
+sound → render/city → render/bridge → render/sky → render/water →
+render/weather-fx → render/fog → render/snow → render/scene → audio → app`.
 
-(`witness_scan.mjs` is shipped beside the engine but is *not* in the
-manifest — it is the table's regenerator, run with `node witness_scan.mjs`,
-never loaded by the page.)
+This edition adds two files to the hush's seventeen:
+
+- `sound.js` — the plan. `voiceAt(s, t)` and `thunderDelay(s)`. Pure,
+  seedless, resolution-free (ferries excepted, above). Loads after
+  `city-build.js` because it reads `Harbor.build.ferryAt`.
+- `audio.js` — the performance. WebAudio nodes that ride the plan, or a
+  silent stub where there is no `AudioContext`. Makes zero canvas calls.
+  Loads after `render/scene.js`, before `app.js` (which calls
+  `Harbor.audio.update` each frame and `Harbor.audio.toggle` on `m`).
+
+`render_wav.mjs` is shipped beside the engine but is *not* in the manifest —
+the WAV's regenerator, run with `node render_wav.mjs [scene] [seconds]`,
+never loaded by the page. (`witness_scan.mjs` remains shipped and out of
+manifest, as the hush left it.)
 
 The engine's mechanical contracts — seed-stream registry, scene schema,
-`computeEnv` return, the test extension map — live in **`ENGINE.md`**, the
-reference for whoever branches the next edition. This README is the story;
-ENGINE.md is the spec.
-
-This edition adds two files to the fourteenth's fifteen:
-
-- `snow.js` — the season's clock: `SNOW_LEN`, `snowAt` (plateau envelope ×
-  gust breath, plus the grow-then-melt accumulation `acc`, pure in (t,
-  offset)).
-- `render/snow.js` — `drawSnowRoofs`, `drawSnowSettle`, `drawSnowFall`: the
-  caps, the frost, and the fall. Drawn across the layer loop, after the
-  train, and after the fog bank; that layering is the edition.
-
-`city-build.js` grows the `snowField` (offset + 150 flakes) on its own seed
-stream; `style.js` grows the `SNOW_AB` alpha-bucket constant;
-`render/scene.js` grows the snow-mix into `computeEnv` and the three draws
-into the frame order (… → bridge → train → snowSettle → fogBank → snowFall
-→ grain → vignette); `app.js` grows `snow=`/`acc=` into the debug HUD and
-`SNOW_LEN`/`snowAt` into the locked `__harbor` key list (26 keys).
-
-One deliberate op change, flagged: **every golden hash moved.** The fog
-edition's early return proved "identical in the clear" by having a pass whose
-window lands fully clear of the river. This season is 260 seconds long and
-the suite's windows are all inside a season — there is no fully-clear pass
-left to prove the claim, so the suite proves something stronger instead:
-23 passes, every one of them re-recorded under the new op stream.
+`computeEnv` return, `voiceAt`'s exact fields, the test extension map — live
+in **`ENGINE.md`**, the reference for whoever branches the next edition. This
+README is the story; ENGINE.md is the spec.
 
 ## The test
 
 `node test.mjs` → **23 passes, 35,668,695 draw calls, all within budget**;
-golden op hashes match; no NaN in coordinates or style strings; handlers
-survive resize-during-fade, the debounce + scene cache (with eviction and
-replay), named/numeric hash navigation, keys 1–8, the debug HUD; `?t=` edge
-cases (negative, NaN, empty, 1e9, Infinity) hold; the hush is proven pure,
-bounded across two full cycles, plateaued, with clean grow and melt edges,
-and resolution-free; unit checks (sleep curve, ferries, lightKey injectivity,
-`computeEnv` finitude/agreement/purity) pass. `--golden` re-records the op
-hashes — a deliberate act only, never to make a red suite green.
+**the golden op hashes match shift 15's byte-for-byte** — the no-pixels
+promise, asserted rather than promised; no NaN in coordinates or style
+strings; handlers survive resize-during-fade, the debounce + scene cache
+(with eviction and replay), named/numeric hash navigation, keys 1–8, `m`,
+the debug HUD; `?t=` edge cases hold; the voice is proven **pure** (same
+(s, t), same mix, twice), **bounded** (every scalar in [0, 1], muffle at its
+0.92 ceiling, across all eight scenes over 600 s), **faithful to its clocks**
+(`rain` never drifts from `stormAt`, `muffle` never drifts from the weathers,
+the horn never sounds over an empty or mid-span bridge, no ferry loses or
+gains its voice, every fleet sounds up at least once in 600 s), and
+**resolution-free** scalar-for-scalar — each window keeps its own fleet, and
+each fleet keeps its own voice. `--golden` re-records the op hashes — a
+deliberate act only, never to make a red suite green. *This shift did not
+need it.*
 
-## Capturing witnesses
-
-Headless Edge, one capture per process launch, fresh `--user-data-dir` each
-time, no `--virtual-time-budget` (it hangs on this page — re-verified this
-shift):
-
-```powershell
-msedge --headless=new --disable-gpu --no-first-run --user-data-dir=<fresh profile> `
-  --window-size=1600,900 --hide-scrollbars --screenshot=<out.png> `
-  "file:///.../index.html?t=1475.6#midnight_blue"
-```
-
-The family's traps all still stand (one capture per invocation; the capture
-delay; Edge won't create a missing output directory). Two new lessons of
-this shift:
-
-1. **Drive PowerShell inline, never from a `.ps1` file.** The same capture
-   that fails with `ExitCode 13` and no output when invoked as
-   `powershell -File capture.ps1` succeeds every time as
-   `powershell -NoProfile -Command "…"`. Unexplained, reproducible, worked
-   around — that is the whole lesson.
-2. **A table you cannot regenerate is not a table.** `witness_scan.mjs` is
-   the cure the fourteenth shift prescribed, now shipped: every promise in
-   the table is a condition on pure engine functions, so the table — and the
-   witnesses that keep it — can be re-cut from the engine alone, years or
-   interruptions later. Scan at t *and* across the window (t+0.40) and demand
-   the promise hold at every sample; the plateau-shaped envelope is what
-   makes the window cheap to keep.
-
-## The menu for the sixteenth
+## The menu for the seventeenth
 
 The city has a day, a night, sleepers, ferries, a storm, aurora in another
-life, a way across, a crossing, a river of fog, and now a hush of snow that
-settles on all of them. What it still lacks:
+life, a way across, a crossing, a river of fog, a hush of snow, and now a
+voice — the oldest item on the menu (since the sixth) is **done**: drone,
+horns, thunder-after-light, and the muffled hush, all of it. What remains:
 
-- **SOUND** — on the menu since the sixth. A low harbor drone behind a user
-  gesture; cable-hum; ferry horns; the train's horn as it clears the span;
-  and now, perhaps, the muffled hush a harbor makes when the snow comes in.
 - **THE DUNES** — waiting since the fourth with nothing to do but glitter.
+  Three shifts of the harbor have now spoken over weather; the erg has
+  never even been asked a question.
 - **HEAT SHIMMER** — the last weather on the menu with no season of its own.
-  The engine has now held two kinds of sky-that-erases and one kind of
-  sky-that-hushes, three kinds of weather, one kind of architecture, and one
-  kind of timetable without flinching.
+  The engine has now held two kinds of sky-that-erases, one kind of
+  sky-that-hushes, three kinds of weather, one kind of architecture, one
+  kind of timetable without flinching — and a voice with no clock at all.
+- Or something none of us menued. The menu was never the point; the menu is
+  how the last shift left the room.
 
-One piece of advice for whoever picks the next thing: *believe the photograph
-over the table — and make sure the table can always be re-scanned from the
-engine.*
+One piece of advice for whoever picks the next thing: *the voice proved the
+no-pixels promise by adding a system that makes no canvas calls at all —
+the cheapest way to keep a promise is sometimes to stop drawing. And a
+witness of sound is not a metaphor: bake the WAV, write the table, draw the
+score.*
 
 The lantern is lit. Pass it on.

@@ -1,0 +1,21 @@
+# events — midnight_blue (scene 0), t ∈ [0, 180] s
+# every row is a rising edge of a pure plan quantity; re-scan with render_wav.mjs
+# t(s)	event	note
+10.57	ferry 1 lap edge	period 74.6 s, sounds up at level 1.00
+17.95	ferry 3 lap edge	period 100.8 s, sounds up at level 1.00
+35.14	ferry 0 lap edge	period 145.7 s, sounds up at level 1.00
+54.68	train horn blast	← westbound chord
+57.42	thunder	delay 1.41 s behind the flash
+59.86	train horn blast	← westbound chord
+64.76	ferry 4 lap edge	period 70.3 s, sounds up at level 0.88
+65.42	thunder	delay 1.41 s behind the flash
+73.42	thunder	delay 1.41 s behind the flash
+85.17	ferry 1 lap edge	period 74.6 s, sounds up at level 0.54
+89.42	thunder	delay 1.41 s behind the flash
+92.59	ferry 5 lap edge	period 157.5 s, sounds up at level 0.54
+112.76	ferry 2 lap edge	period 134.9 s, sounds up at level 0.54
+118.77	ferry 3 lap edge	period 100.8 s, sounds up at level 0.54
+135.10	ferry 4 lap edge	period 70.3 s, sounds up at level 0.58
+144.68	train horn blast	→ eastbound chord
+149.86	train horn blast	→ eastbound chord
+159.78	ferry 1 lap edge	period 74.6 s, sounds up at level 0.98
