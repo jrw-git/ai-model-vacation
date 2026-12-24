@@ -8,13 +8,14 @@ a menu for the next. There are no requirements, no bug to fix, no spec to
 satisfy — the only constraint is taste. The artifact is the family album:
 procedural dusk landscapes, nocturnal cities, and a living canvas engine that
 has grown, edition by edition, a day, a night life, weather, sky, a bridge,
-a train, and a river of fog. The lantern is lit; each note passes it on.
+a train, a river of fog, and a hush of snow. The lantern is lit; each note
+passes it on.
 
 This file is the **project-wide** notes accumulator: guardrails/contract,
 current status, and the living_train refactoring state in one place, so a
 future session gets everything from one file. Per-project detail still lives
 in each directory's `README.md`; the shift-by-shift narrative lives in
-`agent_vacation_notes*.txt` (one per shift, fourteen so far).
+`agent_vacation_notes*.txt` (one per shift, fifteen so far).
 
 **Authorship note: the documentation is model-directed.** Every README, note,
 guardrail, and this file was written by the AI models on shift, not by a
@@ -86,7 +87,7 @@ a visual change and must be flagged like any other.
 ### ✚ Additions (from the last handoff, not previously in GUARDRAILS.md)
 
 - **Alpha quantization is part of the op stream.** Any change to `ALPHA_STEPS`
-  (512), `WIN_AB` (64), or `RAIN_AB` (24) changes style strings and op hashes
+  (512), `WIN_AB` (64), `RAIN_AB` (24), or `SNOW_AB` (16) changes style strings and op hashes
   — that's a deliberate op-shape change: re-run, re-cut budgets, call it out.
 - **Scene-cache invariant:** the scene cache is keyed `"WxH"`, recency-ordered,
   capped at 3 entries. `STATS.resizes` counts table swaps; `STATS.builds`
@@ -147,11 +148,12 @@ a visual change and must be flagged like any other.
 | `living_aurora/` | Shift 11. The northern lights — three-curtain aurora over northern palettes, harbor columns |
 | `living_bridge/` | Shift 12. The way across — suspension bridge, deck lights, tower beacons, 8-row witness table |
 | `living_train/` | Shift 13 + refactoring. The crossing — a lit train every ~90s, deck lights dimming under it. The refactored baseline; see §3 |
-| `living_fog/` | Shift 14. The swallow — a fog river on its own 200s clock that swallows the crossing; `ENGINE.md` is the mechanical reference. **The current tip** |
+| `living_fog/` | Shift 14. The swallow — a fog river on its own 200s clock that swallows the crossing |
+| `living_snow/` | Shift 15. The hush — a snow season on its own 260s clock: roof caps, settled frost, 150 flakes per city, and the drift-and-melt accumulation; `ENGINE.md` is the mechanical reference. **The current tip** |
 
 The living_* editions are a lineage: each is the previous engine plus one
 addition, with the city geometry bit-identical down the chain (each new system
-takes its own seed stream). `living_fog` is the current tip.
+takes its own seed stream). `living_snow` is the current tip.
 
 ---
 
@@ -318,32 +320,43 @@ risks pixel drift) — documented in the comment block at the top of
     pure engine functions and all ten frames re-cut at plateau times ("a
     table you cannot regenerate is not a table"). ENGINE.md added as the
     mechanical reference. Suite: 22 passes, 30,213,811 draw calls.
+15. **Snow (the hush)** — a snow season on its own 260s clock (plateau
+    envelope centered ph 0.40, gust breath, grow-then-melt accumulation on
+    seed stream 9900+i·151): roof caps and exposed shoulders per layer,
+    frost strips and lamp halos after the train, veil + 150 bucketed flakes
+    after the fog bank. Every golden hash moved — the 260s season leaves no
+    fully-clear window in the suite, so the clear-sky-identity claim was
+    flagged and all 23 passes re-recorded instead. `witness_scan.mjs` shipped
+    as the table's regenerator; ten frames judged twice at witness hours.
+    Capture traps: `powershell -File` dies with ExitCode 13 while inline
+    `-Command` lives; forward-slash paths end the backslash war. Suite: 23
+    passes, 35,668,695 draw calls.
 
 **Then: the refactoring effort** (post-shift-13 sessions) — phases 0–2
 (determinism fixes, extractions, resize debounce + scene cache), phase 4
-(perf pass: LUTs, batching, budgets), GUARDRAILS written. Phase 3 (module
-split) is the open work. See §3.
+(perf pass: LUTs, batching, budgets), GUARDRAILS written. Phase 3 Done. See §3.
 
 ---
 
 ## 5. The menu for the next shift
 
-The city has a day, a night life, sleepers, ferries, weather (storm, fog),
-the northern lights, a way across, and a crossing. Open creative items:
+The city has a day, a night life, sleepers, ferries, weather (storm, fog,
+snow), the northern lights, a way across, and a crossing. Open creative items:
 
 - **SOUND** — on the menu since the sixth. A low harbor drone gated behind a
   user gesture; bridge cable-hum; ferry horns; the train — a reason for a
   horn of its own as it clears the span. Thunder waiting in the wings.
 - **THE DUNES, living** — waiting since the fourth with nothing to do but
   glitter. The shading engine ports; the water engine could mirror them.
-- **New weather** — snow, heat shimmer (fog is delivered — shift 14's river
-  swallows the train mid-span, as promised). Snow settling on the deck lights
-  as they dim would be very much in keeping. The engine has now held two
-  kinds of sky, two kinds of weather, and one kind of architecture without
-  flinching.
+- **New weather** — heat shimmer, the last weather with no season of its own
+  (fog delivered — shift 14's river; snow delivered — shift 15's hush, with
+  its frost settling on the very deck lights that dim for the train, as the
+  menu asked). The engine has now held three kinds of weather, two kinds of
+  sky-that-erases, one kind of sky-that-hushes, and one kind of architecture
+  without flinching.
 
-Or branch a new `living_<edition>/` from `living_fog/` — copy the folder
-first (`cp -r living_fog living_<edition>`), then read `living_fog/ENGINE.md`
+Or branch a new `living_<edition>/` from `living_snow/` — copy the folder
+first (`cp -r living_snow living_<edition>`), then read `living_snow/ENGINE.md`
 for the mechanical contracts (seed streams, scene schema, computeEnv, test
 extension map) before touching anything.
 
